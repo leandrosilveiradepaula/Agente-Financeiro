@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/server-auth";
 import {
   getG5ReviewStatus, getG5ReviewItem, submitG5ReviewDecision,
-  isG5ReviewEnabled,
+  exportG5ReviewUnsigned, isG5ReviewEnabled,
   type G5ReviewKind, type G5ReviewDecision
 } from "@/lib/g5-owner-review-client";
 
@@ -40,7 +40,7 @@ function safeIndex(value: unknown): number | null {
   return Number.isSafeInteger(index) && index <= 100_000 ? index : null;
 }
 function safeKind(value: unknown): G5ReviewKind | null {
-  return value === "financial" || value === "physical" ? value : null;
+  return value === "financial" || value === "physical" || value === "identity" ? value : null;
 }
 function safeDecision(kind: G5ReviewKind, value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -55,6 +55,17 @@ function safeDecision(kind: G5ReviewKind, value: unknown): Record<string, unknow
       typeof v.collection === "string" && /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(v.collection) &&
       Number.isInteger(v.index) && v.index >= 0 && v.index <= 100_000
     )) return null;
+  } else if (kind === "identity") {
+    if (Object.keys(item).sort().join(",") !== "context_fingerprint,prepared_by,reviewer_id,semantic_agent_version,tenant_id") return null;
+    const idPattern = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+    for (const field of ["tenant_id", "semantic_agent_version", "prepared_by", "reviewer_id"]) {
+      if (item[field] !== null && (typeof item[field] !== "string" ||
+          !idPattern.test(item[field] as string))) return null;
+    }
+    if (item.context_fingerprint !== null && (
+      typeof item.context_fingerprint !== "string" ||
+      !SAFE_SHA.test(item.context_fingerprint))) return null;
+    if (item.prepared_by && item.prepared_by === item.reviewer_id) return null;
   } else {
     if (Object.keys(item).sort().join(",") !== "qualified_table,review_rationale,target_column") return null;
     if (item.qualified_table !== null && (
@@ -131,6 +142,16 @@ export async function POST(request: Request) {
     return response({ success: false, error: "body_invalid" }, 400);
   }
   const fields = payload as Record<string, unknown>;
+  if (fields.action === "export_unsigned" &&
+      Object.keys(fields).sort().join(",") === "action,expected_revision") {
+    if (typeof fields.expected_revision !== "string" ||
+        !SAFE_SHA.test(fields.expected_revision)) {
+      return response({ success: false, error: "revision_invalid" }, 400);
+    }
+    return resolveBackendResult(
+      await exportG5ReviewUnsigned(session.userId, fields.expected_revision)
+    );
+  }
   if (Object.keys(fields).sort().join(",") !== "decision,expected_revision,index,kind") {
     return response({ success: false, error: "body_invalid" }, 400);
   }
@@ -143,6 +164,11 @@ export async function POST(request: Request) {
   }
   const decision = safeDecision(kind, fields.decision);
   if (!decision) return response({ success: false, error: "decision_invalid" }, 400);
+  if (kind === "identity" && (
+    index !== 0 ||
+    decision.tenant_id !== process.env.G5_OWNER_REVIEW_TENANT_ID ||
+    decision.reviewer_id !== session.userId
+  )) return forbidden();
   const body: G5ReviewDecision = { kind, index, expected_revision: expectedRevision, decision };
   return resolveBackendResult(await submitG5ReviewDecision(session.userId, body));
 }

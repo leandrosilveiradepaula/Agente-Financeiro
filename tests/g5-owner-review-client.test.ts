@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import {
   getG5ReviewStatus, getG5ReviewItem, submitG5ReviewDecision,
-  isG5ReviewEnabled
+  exportG5ReviewUnsigned, isG5ReviewEnabled
 } from "@/lib/g5-owner-review-client";
 
 const TOKEN = "a".repeat(48);
@@ -127,6 +127,36 @@ describe("G5 owner review BFF service client", () => {
     const forbidden = vi.fn().mockResolvedValue(response(403, { secret: "private" }));
     expect((await getG5ReviewStatus(admin, { env, fetchImpl: forbidden })).status)
       .toBe("rejected");
+  });
+
+  it("uses the private item endpoint for reviewer identity, without browser credentials", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(response(200, {
+      status: "unapproved", kind: "identity", index: 0,
+      source: { authenticated_reviewer_id: "operator-id-1" },
+      decision: { tenant_id: "synthetic-tenant-a", reviewer_id: "operator-id-1" },
+      revision: REV, accounting_approved: false
+    }));
+    const result = await getG5ReviewItem(admin, { kind: "identity", index: 0 }, { env, fetchImpl });
+    expect(result.status).toBe("ok");
+    expect(fetchImpl.mock.calls[0][0]).toContain("kind=identity&index=0");
+  });
+
+  it("only exports an unsigned local draft and never requests approval", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(response(200, {
+      status: "unsigned_exported", revision: REV,
+      audit_sequence: 4, accounting_approved: false,
+      context_activated: false, sql_executed: false
+    }));
+    const result = await exportG5ReviewUnsigned(admin, REV, { env, fetchImpl });
+    expect(result.status).toBe("ok");
+    const [url,options] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://review.test.internal/v1/internal/g5-owner-review/export-unsigned");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toEqual({ expected_revision: REV });
+    expect(JSON.stringify(result)).not.toContain(TOKEN);
+    expect((await exportG5ReviewUnsigned(admin, "invalid", { env, fetchImpl })).status)
+      .toBe("rejected");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("rejects out-of-range selectors without contacting the backend", async () => {

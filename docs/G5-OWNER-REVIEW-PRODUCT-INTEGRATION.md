@@ -1,3 +1,44 @@
+## 30/11/2026 — Browser workflow can now finish unsigned drafts (feature OFF)
+
+The Product UI/BFF now includes the formerly missing identity step
+(tenant ID, approved semantic version, technical preparer, actual
+authenticated reviewer and SHA-256 canonical-context fingerprint).
+The operator must explicitly supply values; they are never
+guessed or populated by model outputs. BFF requires
+`G5_OWNER_REVIEW_ALLOWED_USER_ID` equal to logged-in session user,
+and `G5_OWNER_REVIEW_TENANT_ID` equal to the requested tenant.
+A second, independent check on the private ASGI backend pins both
+the owner actor and tenant. The technical preparer/reviewer identifiers
+must be different; this does not require a different financial
+project owner.
+
+After all 77 finance records are reviewed, the 48 physical
+bindings are selected with supporting rationales where necessary,
+and identities and version/fingerprint are complete, the owner
+may explicitly click **Exportar rascunho completo NAO ASSINADO**.
+The server performs a one-time, revision-bound export to two
+root-private 0600 files under the existing G5 review area. It
+returns only confirmation/counts (NOT raw finance data or file
+paths), creates no financial approval or signature and forbids
+later draft modifications until separate revision governance.
+Approval/activation remain distinct. The UI requires confirmation
+for the irreversible export action.
+
+Backend changes on LangGraph PR #233:
+`g5_owner_review_http_contract.py`,
+`g5_owner_review_asgi.py` and associated tests.
+The Product code in PR #44 is still disabled by default;
+no private gateway has been deployed or enabled. Real sealed G5
+was verified read-only on the VPS; this does NOT assert the
+browser can reach it.
+
+**Important:** even after unsigned export, a separate material
+financial review/signature and canonical context compiler are
+required. Shadow Gemini numerical parity, real second tenant
+and human cutover remain outstanding.
+
+---
+
 ## Segurança de tenant e operador — 14/11/2026
 
 A sessão atual de `AgentSession` no Product contém `userId` e

@@ -1,6 +1,6 @@
 import "server-only";
 
-export type G5ReviewKind = "financial" | "physical";
+export type G5ReviewKind = "financial" | "physical" | "identity";
 export type G5ReviewDecision = {
   kind: G5ReviewKind;
   index: number;
@@ -50,7 +50,7 @@ function fail(status: "disabled" | "unavailable" | "invalid_response" | "rejecte
   return { status };
 }
 
-function validate(value: unknown, kind: "status" | "item" | "decision"): Record<string, unknown> | null {
+function validate(value: unknown, kind: "status" | "item" | "decision" | "export-unsigned"): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const result = value as Record<string, unknown>;
   if (result.accounting_approved !== false || result.status === "approved") return null;
@@ -60,13 +60,17 @@ function validate(value: unknown, kind: "status" | "item" | "decision"): Record<
   }
   if (kind === "item") {
     if (result.status !== "unapproved" ||
-        !["financial", "physical"].includes(String(result.kind)) ||
+        !["financial", "physical", "identity"].includes(String(result.kind)) ||
         !Number.isInteger(result.index) || !SAFE_SHA.test(String(result.revision)) ||
         !result.source || typeof result.source !== "object" ||
         !result.decision || typeof result.decision !== "object") return null;
   }
   if (kind === "decision") {
     if (result.status !== "draft_saved" || !SAFE_SHA.test(String(result.revision)) ||
+        result.context_activated !== false || result.sql_executed !== false) return null;
+  }
+  if (kind === "export-unsigned") {
+    if (result.status !== "unsigned_exported" || !SAFE_SHA.test(String(result.revision)) ||
         result.context_activated !== false || result.sql_executed !== false) return null;
   }
   return result;
@@ -95,7 +99,7 @@ async function readBoundedJson(response: Response): Promise<unknown> {
 }
 
 async function callReview(
-  kind: "status" | "item" | "decision",
+  kind: "status" | "item" | "decision" | "export-unsigned",
   actorId: string,
   payload: Record<string, unknown> | null,
   options: Options = {}
@@ -108,13 +112,13 @@ async function callReview(
     ? "?kind=" + encodeURIComponent(String(payload.kind)) +
       "&index=" + encodeURIComponent(String(payload.index))
     : "";
-  const body = kind === "decision" ? JSON.stringify(payload) : undefined;
+  const body = kind === "decision" || kind === "export-unsigned" ? JSON.stringify(payload) : undefined;
   if (body && new TextEncoder().encode(body).byteLength > MAX_REQUEST_BYTES) return fail("rejected");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await (options.fetchImpl ?? fetch)(conf.base + path + params, {
-      method: kind === "decision" ? "POST" : "GET",
+      method: kind === "decision" || kind === "export-unsigned" ? "POST" : "GET",
       headers: {
         Authorization: "Bearer " + conf.token,
         "x-g5-product-role": "admin",
@@ -146,7 +150,7 @@ export function getG5ReviewItem(
   input: { kind: G5ReviewKind; index: number },
   options?: Options
 ): Promise<G5ReviewResult> {
-  if (!["financial", "physical"].includes(input.kind) ||
+  if (!["financial", "physical", "identity"].includes(input.kind) ||
       !Number.isInteger(input.index) || input.index < 0 || input.index > 100_000) {
     return Promise.resolve(fail("rejected"));
   }
@@ -155,10 +159,19 @@ export function getG5ReviewItem(
 export function submitG5ReviewDecision(
   actorId: string, payload: G5ReviewDecision, options?: Options
 ): Promise<G5ReviewResult> {
-  if (!["financial", "physical"].includes(payload.kind) ||
+  if (!["financial", "physical", "identity"].includes(payload.kind) ||
       !Number.isInteger(payload.index) || payload.index < 0 || payload.index > 100_000 ||
       !SAFE_SHA.test(payload.expected_revision)) {
     return Promise.resolve(fail("rejected"));
   }
   return callReview("decision", actorId, payload as unknown as Record<string, unknown>, options);
+}
+
+
+export function exportG5ReviewUnsigned(
+  actorId: string, expectedRevision: string, options?: Options
+): Promise<G5ReviewResult> {
+  if (!SAFE_SHA.test(expectedRevision)) return Promise.resolve(fail("rejected"));
+  return callReview("export-unsigned", actorId,
+    { expected_revision: expectedRevision }, options);
 }

@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   requireAdminSession: vi.fn(),
   status: vi.fn(),
   item: vi.fn(),
-  submit: vi.fn()
+  submit: vi.fn(),
+  exportUnsigned: vi.fn()
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({
@@ -23,7 +24,8 @@ vi.mock("@/lib/g5-owner-review-client", () => ({
   isG5ReviewEnabled: () => process.env.G5_OWNER_REVIEW_ENABLED === "true",
   getG5ReviewStatus: mocks.status,
   getG5ReviewItem: mocks.item,
-  submitG5ReviewDecision: mocks.submit
+  submitG5ReviewDecision: mocks.submit,
+  exportG5ReviewUnsigned: mocks.exportUnsigned
 }));
 
 const actor = { userId: "operator-1", userProfile: "admin" };
@@ -56,6 +58,7 @@ beforeEach(() => {
   mocks.status.mockReset();
   mocks.item.mockReset();
   mocks.submit.mockReset();
+  mocks.exportUnsigned.mockReset();
   mocks.requireAdminSession.mockResolvedValue({ session: actor, response: null });
   mocks.status.mockResolvedValue({ status: "ok", data: progress });
   mocks.item.mockResolvedValue({ status: "ok", data: {
@@ -66,6 +69,10 @@ beforeEach(() => {
   }});
   mocks.submit.mockResolvedValue({ status: "ok", data: {
     status: "draft_saved", revision: "b".repeat(64),
+    accounting_approved: false, context_activated: false, sql_executed: false
+  }});
+  mocks.exportUnsigned.mockResolvedValue({ status: "ok", data: {
+    status: "unsigned_exported", revision: "a".repeat(64),
     accounting_approved: false, context_activated: false, sql_executed: false
   }});
   vi.stubEnv("G5_OWNER_REVIEW_ENABLED", "true");
@@ -183,6 +190,62 @@ describe("admin G5 owner review Next.js route", () => {
       expect(resp.status).toBe(400);
     }
     expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it("accepts an explicitly pinned identity only for the actual authenticated owner", async () => {
+    const { GET, POST } = await import("@/app/api/admin/g5-review/route");
+    const read = await GET(new Request(
+      "https://app.test.local/api/admin/g5-review?kind=identity&index=0"
+    ));
+    expect(read.status).toBe(200);
+    expect(mocks.item).toHaveBeenCalledWith("operator-1", {
+      kind: "identity", index: 0
+    });
+    const fields = {
+      tenant_id: "synthetic-tenant-a",
+      semantic_agent_version: "context-v1",
+      prepared_by: "technical_mapper",
+      reviewer_id: "operator-1",
+      context_fingerprint: "f".repeat(64)
+    };
+    const reviewed = { ...validDecision, kind: "identity",
+      decision: fields };
+    const accepted = await POST(requestPost(reviewed));
+    expect(accepted.status).toBe(200);
+    expect(mocks.submit).toHaveBeenCalledWith("operator-1", reviewed);
+    mocks.submit.mockClear();
+    for (const bad of [
+      { ...fields, tenant_id: "other-tenant" },
+      { ...fields, reviewer_id: "other-admin" },
+      { ...fields, prepared_by: "operator-1" },
+      { ...fields, context_fingerprint: "unknown" }
+    ]) {
+      const blocked = await POST(requestPost({ ...reviewed, decision: bad }));
+      expect([400, 403]).toContain(blocked.status);
+    }
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it("exports only an explicit unsigned draft action after owner authorization", async () => {
+    const { POST } = await import("@/app/api/admin/g5-review/route");
+    const request = { action: "export_unsigned", expected_revision: "a".repeat(64) };
+    const response = await POST(requestPost(request));
+    expect(response.status).toBe(200);
+    expect(mocks.exportUnsigned).toHaveBeenCalledWith("operator-1", "a".repeat(64));
+    expect((await response.json()).review).toEqual(expect.objectContaining({
+      status: "unsigned_exported", accounting_approved: false,
+      context_activated: false, sql_executed: false
+    }));
+    mocks.exportUnsigned.mockClear();
+    for (const invalid of [
+      { ...request, accounting_approved: true },
+      { ...request, expected_revision: "wrong" },
+      { action: "activate_context", expected_revision: "a".repeat(64) }
+    ]) {
+      const denied = await POST(requestPost(invalid));
+      expect(denied.status).toBe(400);
+    }
+    expect(mocks.exportUnsigned).not.toHaveBeenCalled();
   });
 
   it("reports a stale revision as conflict without leaking source", async () => {
