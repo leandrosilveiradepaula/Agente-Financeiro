@@ -64,6 +64,14 @@ function validate(value: unknown, kind: "status" | "item" | "decision" | "export
         !Number.isInteger(result.index) || !SAFE_SHA.test(String(result.revision)) ||
         !result.source || typeof result.source !== "object" ||
         !result.decision || typeof result.decision !== "object") return null;
+    const suggestion = result.mapping_proposal_unapproved;
+    if (suggestion !== undefined && suggestion !== null) {
+      if (!suggestion || typeof suggestion !== "object" || Array.isArray(suggestion)) return null;
+      const draft = suggestion as Record<string, unknown>;
+      if (draft.accounting_approved !== false || draft.classification !== "UNRESOLVED" ||
+          draft.requires_human_review !== true || draft.selected_destination !== null ||
+          (draft.selected_physical_binding !== undefined && draft.selected_physical_binding !== null)) return null;
+    }
   }
   if (kind === "decision") {
     if (result.status !== "draft_saved" || !SAFE_SHA.test(String(result.revision)) ||
