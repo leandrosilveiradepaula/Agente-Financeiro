@@ -8,6 +8,7 @@ type ReviewData = {
   status: string;
   revision: string;
   counts?: Record<string, number>;
+  pending_indices?: Record<Kind, number[]>;
   identity?: Record<"tenant_id" | "semantic_agent_version" | "prepared_by" | "reviewer_id" | "context_fingerprint", string | null>;
   unsigned_exported?: boolean;
   kind?: Kind;
@@ -24,6 +25,9 @@ type ReviewData = {
     source_schema?: string | null;
     source_table?: string;
     source_column?: string | null;
+    qualified_table?: string | null;
+    target_column?: string | null;
+    review_rationale?: string | null;
     physical_options_unapproved?: {
       qualified_table: string;
       columns: { name: string; type: string }[];
@@ -61,7 +65,7 @@ export default function G5OwnerReviewPage() {
   const [notice, setNotice] = useState("Carregando status...");
   const [blocked, setBlocked] = useState(false);
 
-  const reloadStatus = useCallback(async () => {
+  const reloadStatus = useCallback(async (successMessage?: string) => {
     try {
       const response = await fetch("/api/admin/g5-review", {
         cache: "no-store", credentials: "same-origin"
@@ -69,6 +73,8 @@ export default function G5OwnerReviewPage() {
       const body = (await response.json()) as ApiResult;
       if (!response.ok || !body.success || !body.review) {
         setBlocked(true);
+        setStatus(null);
+        setItem(null);
         setNotice(response.status === 401 || response.status === 403
           ? "Acesso reservado ao administrador autorizado."
           : "Revisão G5 indisponível. Nenhum dado financeiro foi carregado.");
@@ -76,9 +82,11 @@ export default function G5OwnerReviewPage() {
       }
       setStatus(body.review);
       setBlocked(false);
-      setNotice("Rascunho privado. Nenhuma aprovação contábil foi emitida.");
+      setNotice(successMessage ?? "Rascunho privado. Nenhuma aprovação contábil foi emitida.");
     } catch {
       setBlocked(true);
+      setStatus(null);
+      setItem(null);
       setNotice("Não foi possível consultar o serviço privado de revisão.");
     }
   }, []);
@@ -91,17 +99,25 @@ export default function G5OwnerReviewPage() {
   );
   const selectedColumns = options.find((value) => value.qualified_table === table)?.columns ?? [];
 
-  async function openItem() {
-    const n = Number(indexText);
-    if (!Number.isInteger(n) || n < 1 || n > 100_000 ||
-        (kind === "identity" && n !== 1)) {
+  const totals = {
+    financial: status?.counts?.financial_total ?? 0,
+    physical: status?.counts?.physical_total ?? 0,
+    identity: 1
+  };
+  const next = (["financial", "physical", "identity"] as const)
+    .map((k) => ({ kind: k, index: status?.pending_indices?.[k]?.[0] }))
+    .find((entry) => Number.isInteger(entry.index));
+  async function openItem(targetKind: Kind = kind, n: number = Number(indexText)) {
+    if (!Number.isInteger(n) || n < 1 || n > totals[targetKind]) {
       setNotice("Informe um número de referência válido.");
       return;
     }
+    setKind(targetKind);
+    setIndexText(String(n));
     setPending(true);
     setItem(null);
     try {
-      const url = "/api/admin/g5-review?kind=" + encodeURIComponent(kind) +
+      const url = "/api/admin/g5-review?kind=" + encodeURIComponent(targetKind) +
         "&index=" + encodeURIComponent(String(n - 1));
       const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
       const body = (await response.json()) as ApiResult;
@@ -110,21 +126,26 @@ export default function G5OwnerReviewPage() {
         return;
       }
       const data = body.review;
+      if (data.kind !== targetKind || data.index !== n - 1) {
+        setNotice("Resposta incompatível com a referência solicitada.");
+        return;
+      }
       setItem(data);
       setClassification(data.decision?.classification ?? "UNRESOLVED");
       setDestinations((data.decision?.destinations ?? []).map(
         (d) => d.collection + ":" + d.index
       ).join(", "));
-      // A new physical selection must always be explicit. No preapproval
-      // from matching names, model suggestions, or previous source aliases.
-      setTable("");
-      setColumn("");
-      setRationale("");
+      // Restore only a previously saved HUMAN draft; never choose candidates.
+      setTable(data.decision?.qualified_table ?? "");
+      setColumn(data.decision?.target_column ?? "");
+      setRationale(data.decision?.review_rationale ?? "");
+      const source = data.source && typeof data.source === "object"
+        ? data.source as Record<string, unknown> : {};
       setIdentity({
-        tenant_id: data.decision?.tenant_id ?? "",
+        tenant_id: typeof source.authenticated_tenant_id === "string" ? source.authenticated_tenant_id : "",
         semantic_agent_version: data.decision?.semantic_agent_version ?? "",
         prepared_by: data.decision?.prepared_by ?? "",
-        reviewer_id: data.decision?.reviewer_id ?? "",
+        reviewer_id: typeof source.authenticated_reviewer_id === "string" ? source.authenticated_reviewer_id : "",
         context_fingerprint: data.decision?.context_fingerprint ?? ""
       });
       setNotice("Verifique os dados originais antes de registrar qualquer decisão.");
@@ -136,7 +157,7 @@ export default function G5OwnerReviewPage() {
   }
 
   async function saveDraft() {
-    if (!item || item.index === undefined || !item.revision) return;
+    if (!item || item.index === undefined || !item.revision || item.kind !== kind || blocked) return;
     setPending(true);
     try {
       let decision: Record<string, unknown>;
@@ -179,9 +200,8 @@ export default function G5OwnerReviewPage() {
           : "Decisão recusada. Confira a identidade física e a justificativa.");
         return;
       }
-      setNotice("Rascunho gravado em trilha auditável. Sem aprovação ou execução SQL.");
       setItem(null);
-      await reloadStatus();
+      await reloadStatus("Rascunho gravado em trilha auditável. Continue pela próxima pendência.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Decisão não aplicada.");
     } finally {
@@ -208,12 +228,9 @@ export default function G5OwnerReviewPage() {
         })
       });
       const body = (await response.json()) as ApiResult;
-      if (!response.ok || !body.success) {
-        setNotice("Exportação bloqueada: verifique os registros, vínculos e identidade.");
-      } else {
-        setNotice("Rascunho privado NÃO ASSINADO exportado. Aprovação financeira pendente.");
-      }
-      await reloadStatus();
+      await reloadStatus(!response.ok || !body.success
+        ? "Exportação bloqueada: verifique os registros, vínculos e identidade."
+        : "Rascunho privado NÃO ASSINADO exportado. Aprovação financeira pendente.");
     } catch {
       setNotice("Falha na exportação. Nenhuma aprovação foi concedida.");
     } finally {
@@ -222,7 +239,7 @@ export default function G5OwnerReviewPage() {
   }
 
   const canExport = Boolean(
-    status && !status.unsigned_exported && status.counts &&
+    !blocked && status && !status.unsigned_exported && status.counts &&
     status.counts.financial_total === status.counts.financial_classified &&
     status.counts.physical_total === status.counts.physical_selected &&
     status.counts.financial_destinations_needed === 0 &&
@@ -259,22 +276,27 @@ export default function G5OwnerReviewPage() {
           </p>
         </section>
       )}
-      {!blocked && status && (
+      {!blocked && status && !status.unsigned_exported && (
         <section className="mt-6 rounded border p-4">
           <h2 className="font-semibold">Examinar uma referência original</h2>
+          <button className="mt-3 rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+            disabled={pending || next?.index === undefined}
+            onClick={() => { if (next?.index !== undefined) void openItem(next.kind, next.index + 1); }}>
+            Continuar próxima pendência
+          </button>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-sm">
               Tipo
               <select className="mt-1 block rounded border p-2" value={kind}
-                disabled={pending} onChange={(e) => { setKind(e.target.value as Kind); setItem(null); }}>
-                <option value="financial">Financeira (77)</option>
-                <option value="physical">Física (48)</option>
+                disabled={pending} onChange={(e) => { setKind(e.target.value as Kind); setIndexText("1"); setItem(null); }}>
+                <option value="financial">Financeira ({totals.financial})</option>
+                <option value="physical">Física ({totals.physical})</option>
                 <option value="identity">Identidade e versão (1)</option>
               </select>
             </label>
             <label className="text-sm">
               Referência
-              <input className="mt-1 block w-24 rounded border p-2" type="number" min="1"
+              <input className="mt-1 block w-24 rounded border p-2" type="number" min="1" max={totals[kind]}
                 value={indexText} disabled={pending}
                 onChange={(e) => { setIndexText(e.target.value); setItem(null); }}/>
             </label>
@@ -294,7 +316,7 @@ export default function G5OwnerReviewPage() {
           Exportar rascunho completo NÃO ASSINADO
         </button>
       )}
-      {item && !status?.unsigned_exported && (
+      {item && !blocked && !status?.unsigned_exported && (
         <section className="mt-6 space-y-4 rounded border border-amber-300 p-4">
           <h2 className="font-semibold">Fonte original — somente leitura</h2>
           <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-100 p-3 text-sm">
@@ -322,8 +344,8 @@ export default function G5OwnerReviewPage() {
           ) : kind === "identity" ? (
             <>
               <p className="text-sm">
-                Preencha identificadores reais do tenant, versão semântica e contexto
-                canônico aprovado. O revisor precisa coincidir com sua sessão autenticada.
+                Tenant e revisor são vinculados à sessão pelo servidor. Preencha a versão
+                semântica e a impressão digital do contexto canônico aprovado.
                 O preparador técnico deve ter identidade diferente do revisor.
               </p>
               {([
@@ -337,6 +359,8 @@ export default function G5OwnerReviewPage() {
                   {label}
                   <input className="mt-1 block w-full rounded border p-2"
                     maxLength={field === "context_fingerprint" ? 64 : 128}
+                    readOnly={field === "tenant_id" || field === "reviewer_id"}
+                    disabled={pending}
                     value={identity[field]}
                     onChange={(e) => setIdentity((old) => ({
                       ...old, [field]: e.target.value
