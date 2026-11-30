@@ -14,6 +14,7 @@ type ReviewData = {
   kind?: Kind;
   index?: number;
   source?: unknown;
+  mapping_proposal_unapproved?: Record<string, unknown> | null;
   decision?: {
     tenant_id?: string | null;
     semantic_agent_version?: string | null;
@@ -322,6 +323,21 @@ export default function G5OwnerReviewPage() {
           <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-100 p-3 text-sm">
             {JSON.stringify(item.source, null, 2)}
           </pre>
+          {item.mapping_proposal_unapproved && (
+            <details open className="rounded border border-slate-300 p-3">
+              <summary className="cursor-pointer text-sm font-semibold">
+                Proposta técnica derivada da fonte — não homologada
+              </summary>
+              <p className="mt-2 text-sm text-slate-700">
+                Compare as declarações originais, os destinos sugeridos e a cobertura física.
+                Compatibilidade de nomes e tipos não comprova equivalência contábil.
+                Nenhuma classificação ou vínculo é selecionado automaticamente.
+              </p>
+              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-3 text-sm">
+                {JSON.stringify(item.mapping_proposal_unapproved, null, 2)}
+              </pre>
+            </details>
+          )}
           {kind === "financial" ? (
             <>
               <label className="block text-sm">
