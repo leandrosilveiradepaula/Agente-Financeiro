@@ -92,6 +92,31 @@ describe("G5 owner review BFF service client", () => {
     expect(JSON.stringify(result)).not.toContain(TOKEN);
   });
 
+  it("exposes only unresolved and unselected mapping proposals", async () => {
+    const suggestion = {
+      classification: "UNRESOLVED", accounting_approved: false,
+      requires_human_review: true, selected_destination: null,
+      selected_physical_binding: null, candidate_destination_collection: "entities"
+    };
+    const item = {
+      status: "unapproved", kind: "financial", index: 0,
+      source: { fixture: true }, decision: { classification: "UNRESOLVED" },
+      revision: REV, accounting_approved: false
+    };
+    const query = async (draft: unknown) => getG5ReviewItem(admin, { kind: "financial", index: 0 }, {
+      env, fetchImpl: vi.fn().mockResolvedValue(response(200, {
+        ...item, mapping_proposal_unapproved: draft
+      }))
+    });
+    expect((await query(suggestion)).status).toBe("ok");
+    for (const draft of [
+      { ...suggestion, accounting_approved: true },
+      { ...suggestion, selected_destination: { collection: "entities", index: 0 } },
+      { ...suggestion, selected_physical_binding: "fixture.target" },
+      { ...suggestion, classification: "STRUCTURAL" }
+    ]) expect((await query(draft)).status).toBe("invalid_response");
+  });
+
   it("sends explicit decisions only and keeps approval false", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(response(200, {
       status: "draft_saved", revision: "c".repeat(64),
