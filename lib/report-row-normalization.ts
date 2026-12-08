@@ -81,7 +81,9 @@ export function parseReportNumber(value: unknown): number | null {
     return null;
   }
 
-  if (normalized.includes(",")) {
+  if (/^\d{1,3}(?:,\d{3})+\.\d+$/.test(normalized)) {
+    normalized = normalized.replace(/,/g, "");
+  } else if (normalized.includes(",")) {
     normalized = normalized.replace(/\./g, "").replace(",", ".");
   } else {
     const parts = normalized.split(".");
