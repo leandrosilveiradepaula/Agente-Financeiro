@@ -49,6 +49,23 @@ describe("report row normalization", () => {
     expect(row.tipo_variacao).toBe("Impacto positivo versus orçamento");
   });
 
+  it("uses populated aliases when canonical fields are empty, preserving explicit zero", () => {
+    const row = normalizeReportRow({
+      realizado_rs: null,
+      realizado: "R$ 120,00",
+      orcado_rs: "",
+      "ORÇADO": "R$ 100,00",
+      variancia_rs: null,
+      variacao_rs: 0
+    });
+
+    expect(row.realizado_rs).toBe(120);
+    expect(row.orcado_rs).toBe(100);
+    expect(row.variancia_rs).toBe(0);
+    expect(row.variancia_perc).toBe(0);
+    expect(row.tipo_variacao).toBe("Sem variação");
+  });
+
   it("calculates variance fields and impact type when Watson returns empty values", () => {
     const row = normalizeReportRow({
       grupo_dre: "14 - IMPOSTO SOBRE O LUCRO",
