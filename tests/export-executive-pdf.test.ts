@@ -43,6 +43,31 @@ describe("exportExecutivePdf", () => {
     mocks.save.mockClear();
   });
 
+  it("preserves explicit percentages while formatting numeric ratios in the PDF table", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["variancia_perc"],
+      data: [
+        { variancia_perc: "0,50%" },
+        { variancia_perc: "-1%" },
+        { variancia_perc: 0.5 }
+      ],
+      metadata: {},
+      executiveSummary: {
+        title: "Resumo executivo",
+        paragraphs: [],
+        highlights: []
+      }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["0,50%"],
+      ["-1,00%"],
+      ["50,00%"]
+    ]);
+  });
+
   it("uses the real loaded row count in the header while visually limiting the table", () => {
     exportExecutivePdf({
       question: "Pergunta",
