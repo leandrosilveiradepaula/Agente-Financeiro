@@ -39,6 +39,23 @@ describe("report row normalization", () => {
     expect(row.tipo_variacao).toBeUndefined();
   });
 
+  it.each(["100 BRL ajuste 200", "100R$200", "10%20", "1e309%"])(
+    "does not extract a financial amount from %s",
+    (value) => {
+      const row = normalizeReportRow({ realizado_rs: value, orcado_rs: 100 });
+
+      expect(parseReportNumber(value)).toBeNull();
+      expect(row.realizado_rs).toBe(value);
+      expect(row.variancia_rs).toBeUndefined();
+      expect(row.variancia_perc).toBeUndefined();
+      expect(row.tipo_variacao).toBeUndefined();
+    }
+  );
+
+  it("accepts a trailing percent sign on an explicit variance", () => {
+    expect(normalizeReportRow({ variancia_perc: "-12,50%" }).variancia_perc).toBe(-12.5);
+  });
+
   it("parses grouped decimals with a dot decimal separator alongside Brazilian amounts", () => {
     expect(parseReportNumber("1,234.56")).toBe(1234.56);
     expect(parseReportNumber("(1,234,567.89)")).toBe(-1234567.89);
