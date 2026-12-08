@@ -1,4 +1,4 @@
-import { formatBRL, formatNumber, formatPercent } from "@/lib/number-formatting";
+import { formatBRL, formatNumber, formatPercent, toPercentagePoints } from "@/lib/number-formatting";
 import { hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import type { ExecutiveSummaryResult, ResultRow } from "@/lib/types";
 
@@ -329,18 +329,31 @@ function brandResultSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResul
   }
 
   const bestByResult = byNumber(data, resultColumn, "desc")[0];
-  const bestByPercent = byNumber(data, resultPercentColumn, "desc")[0];
+  const [bestByPercent] = data
+    .map((row) => {
+      const rawPercent = value(row, resultPercentColumn);
+      return {
+        row,
+        percent: toPercentagePoints(
+          parseReportNumber(rawPercent) ?? 0,
+          hasExplicitReportPercent(rawPercent) ? "percent" : "auto"
+        )
+      };
+    })
+    .sort((a, b) => b.percent - a.percent);
+  const percentLeader = text(bestByPercent.row, brandColumn);
+  const formattedPercent = formatPercent(bestByPercent.percent, "percent");
   const bestByRol = byNumber(data, rolColumn, "desc")[0];
 
   return {
     title: SUMMARY_TITLE,
     paragraphs: [
       `O maior resultado líquido aparece em ${text(bestByResult, brandColumn)}, com ${formatBRL(numberValue(bestByResult, resultColumn))}.`,
-      `O melhor resultado sobre ROL é ${text(bestByPercent, brandColumn)}, com ${formatPercent(numberValue(bestByPercent, resultPercentColumn))}.`
+      `O melhor resultado sobre ROL é ${percentLeader}, com ${formattedPercent}.`
     ],
     highlights: [
       `Maior resultado líquido: ${text(bestByResult, brandColumn)}, com ${formatBRL(numberValue(bestByResult, resultColumn))}.`,
-      `Melhor resultado sobre ROL: ${text(bestByPercent, brandColumn)}, com ${formatPercent(numberValue(bestByPercent, resultPercentColumn))}.`,
+      `Melhor resultado sobre ROL: ${percentLeader}, com ${formattedPercent}.`,
       `Maior ROL: ${text(bestByRol, brandColumn)}, com ${formatBRL(numberValue(bestByRol, rolColumn))}.`
     ]
   };

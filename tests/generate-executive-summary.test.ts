@@ -137,6 +137,22 @@ describe("generateExecutiveSummary", () => {
     expect(text).not.toContain("colunas de ranking válidas");
   });
 
+  it.each([
+    { otherPercent: "0,25%", leader: "Alfa, com 0,50%" },
+    { otherPercent: 0.02, leader: "Beta, com 2,00%" }
+  ])("compares brand results in percentage points and reports $leader", ({ otherPercent, leader }) => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Alfa", rol_rs: 1000, resultado_liquido_rs: 5, resultado_perc_rol: "0,50%" },
+        { marca: "Beta", rol_rs: 2000, resultado_liquido_rs: 40, resultado_perc_rol: otherPercent }
+      ]
+    });
+
+    expect(summary.paragraphs[1]).toContain(leader);
+    expect(summary.highlights[1]).toContain(leader);
+  });
+
   it("falls back safely without numeric highlights for categorical columns", () => {
     const summary = generateExecutiveSummary({
       columns: ["nome", "categoria"],
