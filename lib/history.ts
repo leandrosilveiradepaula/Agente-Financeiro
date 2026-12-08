@@ -86,3 +86,36 @@ export function upsertQueryHistory(
 
   return [nextItem, ...deduped].slice(0, MAX_HISTORY_ITEMS);
 }
+
+export function recordExecutiveSummaryInQueryHistory(
+  items: QueryHistoryItem[],
+  { question, sql, userId }: { question: string; sql: string; userId: string }
+): QueryHistoryItem[] {
+  const normalizedQuestion = question.trim().toLowerCase();
+  const normalizedSql = sql.trim();
+  const generatedAt = new Date().toISOString();
+  let changed = false;
+
+  const nextItems = items.map((item) => {
+    if (
+      item.hasExecutiveSummary ||
+      item.pergunta.trim().toLowerCase() !== normalizedQuestion ||
+      item.sql.trim() !== normalizedSql
+    ) {
+      return item;
+    }
+
+    changed = true;
+    return {
+      ...item,
+      hasExecutiveSummary: true,
+      executiveSummaryGeneratedAt: generatedAt
+    };
+  });
+
+  if (changed) {
+    writeQueryHistory(nextItems, userId);
+  }
+
+  return nextItems;
+}
