@@ -47,6 +47,22 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  it.each([undefined, true])("preserves an execution failure inside result when outer success is %s", (success) => {
+    const result = normalizeWatsonResult({
+      success,
+      result: { success: false, error_message: "Execução falhou" }
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Execução falhou");
+  });
+
+  it("preserves an outer failure when result reports success", () => {
+    const result = normalizeWatsonResult({ success: false, result: { success: true } });
+
+    expect(result.success).toBe(false);
+  });
+
   it("infers unique columns in first-seen order across sparse rows", () => {
     const rows = [{ marca: "A" }, { opex_rs: 25, marca: "B" }, { opex_rs: 0, setor: null }];
     const result = normalizeWatsonResult({ rows });
