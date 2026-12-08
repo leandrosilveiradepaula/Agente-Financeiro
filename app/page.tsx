@@ -55,7 +55,8 @@ import {
   readQueryHistory,
   sanitizeQueryHistoryForPolicy,
   upsertQueryHistory,
-  writeQueryHistory
+  writeQueryHistory,
+  recordExecutiveSummaryInQueryHistory
 } from "@/lib/history";
 import { normalizeWatsonResult } from "@/lib/watson-result-normalization";
 import { getAgentDisplayVersion } from "@/lib/agent-display-version";
@@ -472,36 +473,14 @@ export default function Home() {
 
     setExecutiveSummaryState({ resultKey, summary });
 
-    if (!question.trim() || !canSeeReportHistory || !authenticatedUser?.id) {
+    const userId = authenticatedUser?.id;
+    if (!question.trim() || !canSeeReportHistory || !userId) {
       return;
     }
 
-    setHistoryItems((currentItems) => {
-      let changed = false;
-      const generatedAt = new Date().toISOString();
-      const nextItems = currentItems.map((item) => {
-        const isCurrent =
-          item.pergunta.trim().toLowerCase() === question.trim().toLowerCase() &&
-          item.sql.trim() === sql.trim();
-
-        if (!isCurrent || item.hasExecutiveSummary) {
-          return item;
-        }
-
-        changed = true;
-        return {
-          ...item,
-          hasExecutiveSummary: true,
-          executiveSummaryGeneratedAt: generatedAt
-        };
-      });
-
-      if (changed) {
-        writeQueryHistory(nextItems);
-      }
-
-      return nextItems;
-    });
+    setHistoryItems((currentItems) =>
+      recordExecutiveSummaryInQueryHistory(currentItems, { question, sql, userId })
+    );
 
     if (
       !execution.response?.success ||

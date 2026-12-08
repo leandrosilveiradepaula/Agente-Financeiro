@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   readQueryHistory,
+  recordExecutiveSummaryInQueryHistory,
   upsertQueryHistory,
   writeQueryHistory
 } from "@/lib/history";
@@ -37,6 +38,27 @@ describe("query history helpers", () => {
     writeQueryHistory([item], userId);
 
     expect(readQueryHistory(userId)).toEqual([item]);
+  });
+
+  it("persists an executive summary marker only in the current user's history", () => {
+    const matching = makeItem({ pergunta: " Receita " });
+    const unrelated = makeItem({ pergunta: "Custos" });
+    const items = [matching, unrelated];
+    writeQueryHistory(items, userId);
+    writeQueryHistory([matching], "user-2");
+
+    const updated = recordExecutiveSummaryInQueryHistory(items, {
+      question: "receita",
+      sql: matching.sql,
+      userId
+    });
+
+    expect(updated[0]).toMatchObject({
+      hasExecutiveSummary: true,
+      executiveSummaryGeneratedAt: expect.any(String)
+    });
+    expect(readQueryHistory(userId)).toEqual([updated[0], unrelated]);
+    expect(readQueryHistory("user-2")).toEqual([matching]);
   });
 
   it("deduplicates by question and SQL", () => {
