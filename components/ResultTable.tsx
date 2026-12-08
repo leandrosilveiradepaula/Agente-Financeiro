@@ -71,9 +71,14 @@ export function ResultTable({ columns, data }: ResultTableProps) {
     }
 
     return data.filter((row) =>
-      columns.some((column) =>
-        formatCell(row[column]).toLowerCase().includes(normalizedFilter)
-      )
+      columns.some((column) => {
+        const value = row[column];
+
+        return (
+          formatCell(value).toLowerCase().includes(normalizedFilter) ||
+          formatCellValue(column, value).toLowerCase().includes(normalizedFilter)
+        );
+      })
     );
   }, [columns, data, normalizedFilter]);
 
