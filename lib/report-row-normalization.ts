@@ -37,14 +37,18 @@ function valueIsPresent(value: unknown) {
 }
 
 function findRowValue(row: ResultRow, aliases: readonly string[]) {
-  const directAlias = aliases.find((alias) => Object.prototype.hasOwnProperty.call(row, alias));
+  const directAlias = aliases.find(
+    (alias) => Object.prototype.hasOwnProperty.call(row, alias) && valueIsPresent(row[alias])
+  );
 
   if (directAlias) {
     return row[directAlias];
   }
 
   const keyByNormalizedName = new Map(
-    Object.keys(row).map((key) => [normalizeKey(key), key] as const)
+    Object.keys(row)
+      .filter((key) => valueIsPresent(row[key]))
+      .map((key) => [normalizeKey(key), key] as const)
   );
   const normalizedAlias = aliases
     .map((alias) => keyByNormalizedName.get(normalizeKey(alias)))
