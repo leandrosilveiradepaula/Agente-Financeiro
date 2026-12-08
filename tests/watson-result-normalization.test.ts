@@ -47,6 +47,28 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  it.each([{ columns: undefined }, { columns: [] }])("keeps nested columns in order with outer columns $columns", ({ columns }) => {
+    const rows = [{ marca: "A", opex_rs: 25 }];
+    const result = normalizeWatsonResult({
+      columns,
+      result: { columns: ["setor", "marca"], rows }
+    });
+
+    expect(result.columns).toEqual(["setor", "marca"]);
+    expect(result.data).toEqual(rows);
+    expect(result.inferred_columns).toBe(false);
+  });
+
+  it("gives explicit outer columns precedence over nested columns", () => {
+    const result = normalizeWatsonResult({
+      columns: ["marca"],
+      result: { columns: ["setor"], rows: [{ marca: "A" }] }
+    });
+
+    expect(result.columns).toEqual(["marca"]);
+    expect(result.inferred_columns).toBe(false);
+  });
+
   it.each([undefined, true])("preserves an execution failure inside result when outer success is %s", (success) => {
     const result = normalizeWatsonResult({
       success,
