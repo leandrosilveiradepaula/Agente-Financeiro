@@ -77,11 +77,15 @@ function normalizeExecutiveSummary(value: unknown): ExecutiveSummaryResult | und
 }
 
 function inferColumns(rows: ResultRow[]): string[] {
-  if (!rows.length) {
-    return [];
+  const columns = new Set<string>();
+
+  for (const row of rows) {
+    for (const column of Object.keys(row)) {
+      columns.add(column);
+    }
   }
 
-  return Object.keys(rows[0]);
+  return [...columns];
 }
 
 export type NormalizedWatsonResult = ExecuteWatsonResponse & {

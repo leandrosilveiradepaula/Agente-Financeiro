@@ -47,6 +47,25 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  it("infers unique columns in first-seen order across sparse rows", () => {
+    const rows = [{ marca: "A" }, { opex_rs: 25, marca: "B" }, { opex_rs: 0, setor: null }];
+    const result = normalizeWatsonResult({ rows });
+
+    expect(result.columns).toEqual(["marca", "opex_rs", "setor"]);
+    expect(result.data).toEqual(rows);
+    expect(result.inferred_columns).toBe(true);
+  });
+
+  it("keeps explicit columns when rows contain additional keys", () => {
+    const result = normalizeWatsonResult({
+      columns: ["marca"],
+      rows: [{ marca: "A" }, { marca: "B", opex_rs: 25 }]
+    });
+
+    expect(result.columns).toEqual(["marca"]);
+    expect(result.inferred_columns).toBe(false);
+  });
+
   it("returns empty data for unexpected shapes", () => {
     const result = normalizeWatsonResult({ result: "sem dados" });
 
