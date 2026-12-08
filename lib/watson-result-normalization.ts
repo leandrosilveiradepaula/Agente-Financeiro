@@ -53,6 +53,12 @@ function normalizeStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 }
 
+function readColumns(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((column): column is string => typeof column === "string")
+    : [];
+}
+
 function normalizeExecutiveSummary(value: unknown): ExecutiveSummaryResult | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -97,9 +103,8 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};
   const data = normalizeRows(record.data ?? record.rows ?? result.data ?? result.rows);
-  const columnsFromPayload = Array.isArray(record.columns)
-    ? record.columns.filter((column): column is string => typeof column === "string")
-    : [];
+  const outerColumns = readColumns(record.columns);
+  const columnsFromPayload = outerColumns.length ? outerColumns : readColumns(result.columns);
   const inferredColumns = columnsFromPayload.length ? [] : inferColumns(data);
   const columns = columnsFromPayload.length ? columnsFromPayload : inferredColumns;
   const rowCount = asNumber(record.row_count ?? record.rowCount) ?? data.length;
