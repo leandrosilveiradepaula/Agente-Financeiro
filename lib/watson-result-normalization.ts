@@ -102,7 +102,8 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};
-  const data = normalizeRows(record.data ?? record.rows ?? result.data ?? result.rows);
+  const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
+  const data = normalizeRows(rowSource);
   const outerColumns = readColumns(record.columns);
   const columnsFromPayload = outerColumns.length ? outerColumns : readColumns(result.columns);
   const inferredColumns = columnsFromPayload.length ? [] : inferColumns(data);

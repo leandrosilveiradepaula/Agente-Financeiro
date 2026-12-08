@@ -47,6 +47,29 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  it("skips non-array row fields and uses valid nested rows", () => {
+    const rows = [{ marca: "A", valor: 10 }];
+    const result = normalizeWatsonResult({
+      data: {},
+      rows: false,
+      result: { data: "sem dados", rows }
+    });
+
+    expect(result.data).toEqual(rows);
+    expect(result.columns).toEqual(["marca", "valor"]);
+    expect(result.row_count).toBe(1);
+  });
+
+  it("preserves an explicit empty row array over a populated fallback", () => {
+    const result = normalizeWatsonResult({
+      data: [],
+      result: { rows: [{ marca: "A" }] }
+    });
+
+    expect(result.data).toEqual([]);
+    expect(result.row_count).toBe(0);
+  });
+
   it.each([{ row_count: 33 }, { rowCount: "33" }])(
     "preserves the reported count of a truncated nested result (%j)",
     (count) => {
