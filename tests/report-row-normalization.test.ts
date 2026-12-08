@@ -23,6 +23,12 @@ describe("report row normalization", () => {
     expect(parseReportNumber("1e309")).toBeNull();
   });
 
+  it("parses grouped decimals with a dot decimal separator alongside Brazilian amounts", () => {
+    expect(parseReportNumber("1,234.56")).toBe(1234.56);
+    expect(parseReportNumber("(1,234,567.89)")).toBe(-1234567.89);
+    expect(parseReportNumber("1.234,56")).toBe(1234.56);
+  });
+
   it("uses scientific notation values to calculate report variance", () => {
     const row = normalizeReportRow({
       realizado_rs: "2.5e+4",
