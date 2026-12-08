@@ -77,7 +77,7 @@ export function parseReportNumber(value: unknown): number | null {
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  let normalized = trimmed.replace(/\s+/g, "").replace(/R\$/gi, "");
+  let normalized = trimmed.replace(/\s+/g, "").replace(/^R\$([+-])/i, "$1R$");
   const parenthesized = /^\(.*\)$/.test(normalized);
   const negative = parenthesized || normalized.startsWith("-");
   if (parenthesized) {
@@ -86,13 +86,8 @@ export function parseReportNumber(value: unknown): number | null {
     normalized = normalized.replace(/^[+-]/, "");
   }
 
-  if (/[()+-]/.test(normalized)) {
-    return null;
-  }
-
-  normalized = normalized.replace(/[^\d.,]/g, "");
-
-  if (!normalized) {
+  normalized = normalized.replace(/^R\$/i, "").replace(/%$/, "");
+  if (!/^[\d.,]+$/.test(normalized)) {
     return null;
   }
 
