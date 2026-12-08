@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const routeMocks = vi.hoisted(() => ({
   requireAgentSession: vi.fn(),
@@ -134,6 +134,7 @@ function routeContext<T extends Record<string, string>>(params: T) {
 function resetMocks() {
   vi.resetModules();
   vi.stubEnv("LANGGRAPH_SHADOW_ENABLED", "false");
+  vi.stubEnv("LANGGRAPH_SHADOW_COMPARISON_ENABLED", "false");
   routeMocks.requireAgentSession.mockReset();
   routeMocks.getProfilePolicy.mockReset();
   routeMocks.getAgentRunById.mockReset();
@@ -167,6 +168,10 @@ beforeEach(() => {
   resetMocks();
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("admin Shadow BFF routes", () => {
   it("lists shadow runs for a user authorized to view the official run", async () => {
     const { GET } = await import("@/app/api/admin/runs/[id]/shadow-runs/route");
@@ -179,11 +184,31 @@ describe("admin Shadow BFF routes", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({
       success: true,
-      shadow_runs: [shadowRun]
+      shadow_runs: [shadowRun],
+      comparison_enabled: false,
+      shadow_enabled: false
     });
     expect(routeMocks.listLangGraphShadowRuns).toHaveBeenCalledWith(agentRunId, {
       limit: 25
     });
+  });
+
+  it("reports enabled flags without dispatching any Shadow action", async () => {
+    vi.stubEnv("LANGGRAPH_SHADOW_ENABLED", "true");
+    vi.stubEnv("LANGGRAPH_SHADOW_COMPARISON_ENABLED", "true");
+    const { GET } = await import("@/app/api/admin/runs/[id]/shadow-runs/route");
+    const response = await GET(
+      new Request(`http://localhost/api/admin/runs/${agentRunId}/shadow-runs`),
+      routeContext({ id: agentRunId })
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      shadow_runs: [shadowRun],
+      comparison_enabled: true,
+      shadow_enabled: true
+    });
+    expect(routeMocks.listLangGraphShadowRuns).toHaveBeenCalledTimes(1);
   });
 
   it("allows own-run users to list Shadow only for their own official run", async () => {
@@ -354,7 +379,7 @@ describe("admin Shadow BFF routes", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ success: true, shadow_runs: [] });
+    expect(body).toEqual({ success: true, shadow_runs: [], comparison_enabled: false, shadow_enabled: false });
   });
 
   it("returns visualization after resolving and authorizing the correlated official run", async () => {
