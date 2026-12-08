@@ -77,16 +77,21 @@ export function parseReportNumber(value: unknown): number | null {
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  let normalized = trimmed.replace(/\s+/g, "").replace(/^R\$([+-])/i, "$1R$");
+  let normalized = trimmed.replace(/^R\$[ \t\u00a0\u202f]*([+-])/i, "$1R$");
   const parenthesized = /^\(.*\)$/.test(normalized);
   const negative = parenthesized || normalized.startsWith("-");
   if (parenthesized) {
-    normalized = normalized.slice(1, -1);
+    normalized = normalized.slice(1, -1).trim();
   } else {
     normalized = normalized.replace(/^[+-]/, "");
   }
 
-  normalized = normalized.replace(/^R\$/i, "").replace(/%$/, "");
+  normalized = normalized.replace(/^\s*R\$/i, "").replace(/%$/, "").trim();
+  if (/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(normalized)) {
+    normalized = normalized.replace(/[ \u00a0\u202f]/g, "").replace(",", ".");
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? (negative ? -parsed : parsed) : null;
+  }
   if (!/^[\d.,]+$/.test(normalized)) {
     return null;
   }

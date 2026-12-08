@@ -56,6 +56,22 @@ describe("report row normalization", () => {
     expect(normalizeReportRow({ variancia_perc: "-12,50%" }).variancia_perc).toBe(-12.5);
   });
 
+  it.each(["10 20", "100 200,30 40", "100\n200", "100, 25"])(
+    "preserves malformed spacing in %j without deriving variance",
+    (value) => {
+      expect(parseReportNumber(value)).toBeNull();
+      expect(normalizeReportRow({ realizado_rs: value, orcado_rs: 100 })).toEqual({
+        realizado_rs: value,
+        orcado_rs: 100
+      });
+    }
+  );
+
+  it("accepts spaced thousands groups and currency affixes", () => {
+    expect(parseReportNumber("(R$ 100\u00a0200,30)")).toBe(-100200.3);
+    expect(parseReportNumber("R$ - 100 200.304")).toBe(-100200.304);
+  });
+
   it("parses grouped decimals with a dot decimal separator alongside Brazilian amounts", () => {
     expect(parseReportNumber("1,234.56")).toBe(1234.56);
     expect(parseReportNumber("(1,234,567.89)")).toBe(-1234567.89);
