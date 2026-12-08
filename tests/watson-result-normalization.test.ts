@@ -47,6 +47,38 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  const metadataWithValidAliases = {
+    row_count: "",
+    rowCount: "33",
+    execution_time_ms: "indisponível",
+    executionTimeMs: "12.5",
+    truncated: true,
+    rows: [{ marca: "A" }]
+  };
+
+  it.each([metadataWithValidAliases, { result: metadataWithValidAliases }])(
+    "uses valid numeric aliases when primary metadata is invalid (%j)",
+    (payload) => {
+      const result = normalizeWatsonResult(payload);
+
+      expect(result.row_count).toBe(33);
+      expect(result.execution_time_ms).toBe(12.5);
+      expect(result.data).toHaveLength(1);
+      expect(result.truncated).toBe(true);
+    }
+  );
+
+  it("preserves valid primary numeric metadata, including zero", () => {
+    const result = normalizeWatsonResult({
+      ...metadataWithValidAliases,
+      row_count: 0,
+      execution_time_ms: 0
+    });
+
+    expect(result.row_count).toBe(0);
+    expect(result.execution_time_ms).toBe(0);
+  });
+
   it("skips non-array row fields and uses valid nested rows", () => {
     const rows = [{ marca: "A", valor: 10 }];
     const result = normalizeWatsonResult({

@@ -109,8 +109,10 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const inferredColumns = columnsFromPayload.length ? [] : inferColumns(data);
   const columns = columnsFromPayload.length ? columnsFromPayload : inferredColumns;
   const rowCount =
-    asNumber(record.row_count ?? record.rowCount) ??
-    asNumber(result.row_count ?? result.rowCount) ??
+    asNumber(record.row_count) ??
+    asNumber(record.rowCount) ??
+    asNumber(result.row_count) ??
+    asNumber(result.rowCount) ??
     data.length;
   const errorMessage =
     asString(record.error_message).trim() ||
@@ -139,8 +141,10 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
       asString(result.query_id).trim() ||
       asString(result.queryId).trim(),
     execution_time_ms:
-      asNumber(record.execution_time_ms ?? record.executionTimeMs) ??
-      asNumber(result.execution_time_ms ?? result.executionTimeMs),
+      asNumber(record.execution_time_ms) ??
+      asNumber(record.executionTimeMs) ??
+      asNumber(result.execution_time_ms) ??
+      asNumber(result.executionTimeMs),
     row_count: rowCount,
     columns,
     data,
