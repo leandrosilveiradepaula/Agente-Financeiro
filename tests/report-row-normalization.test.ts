@@ -29,6 +29,13 @@ describe("report row normalization", () => {
     expect(parseReportNumber("1.234,56")).toBe(1234.56);
   });
 
+  it("parses integers with multiple comma grouping separators", () => {
+    expect(parseReportNumber("1,234,567")).toBe(1234567);
+    expect(parseReportNumber("(12,345,678)")).toBe(-12345678);
+    expect(parseReportNumber("1,234")).toBe(1.234);
+    expect(parseReportNumber("1,23,456")).toBeNull();
+  });
+
   it("uses scientific notation values to calculate report variance", () => {
     const row = normalizeReportRow({
       realizado_rs: "2.5e+4",
