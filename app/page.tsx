@@ -58,11 +58,11 @@ import {
   writeQueryHistory,
   recordExecutiveSummaryInQueryHistory
 } from "@/lib/history";
-import { normalizeWatsonResult } from "@/lib/watson-result-normalization";
 import { getAgentDisplayVersion } from "@/lib/agent-display-version";
 import {
   createNewSqlGenerationResetState,
-  isLatestInterfaceRequest
+  isLatestInterfaceRequest,
+  resolveManualWatsonExecution
 } from "@/lib/agent-interface-state";
 import {
   AGENT_VERSION,
@@ -976,57 +976,13 @@ export default function Home() {
   }
 
   function loadManualWatsonResult() {
-    let raw: unknown;
+    const nextExecution = resolveManualWatsonExecution(manualWatsonJson);
+    setExecution(nextExecution);
 
-    try {
-      raw = JSON.parse(manualWatsonJson);
-    } catch {
-      setExecution({
-        response: null,
-        isLoading: false,
-        error: "JSON inválido. Verifique o conteúdo colado.",
-        message: "",
-        source: "manual"
-      });
+    if (!nextExecution.response) {
       setExecutiveSummaryState(null);
       return;
     }
-
-    const normalized = normalizeWatsonResult(raw);
-
-    if (!normalized.data.length) {
-      setExecution({
-        response: null,
-        isLoading: false,
-        error: "Nenhum dado encontrado no retorno.",
-        message: "",
-        source: "manual"
-      });
-      setExecutiveSummaryState(null);
-      return;
-    }
-
-    if (!normalized.columns.length) {
-      setExecution({
-        response: null,
-        isLoading: false,
-        error: "Formato inesperado no retorno do Watson.",
-        message: "",
-        source: "manual"
-      });
-      setExecutiveSummaryState(null);
-      return;
-    }
-
-    setExecution({
-      response: normalized,
-      isLoading: false,
-      error: "",
-      message: normalized.inferred_columns
-        ? "Resultado carregado com sucesso. Colunas inferidas automaticamente a partir dos dados."
-        : "Resultado carregado com sucesso.",
-      source: "manual"
-    });
 
     if (generation.response) {
       saveHistoryItem(
@@ -1034,7 +990,7 @@ export default function Home() {
           pergunta: question.trim(),
           generatedSql: sql,
           generateResponse: generation.response,
-          executeResponse: normalized,
+          executeResponse: nextExecution.response,
           resultSource: "manual"
         })
       );
