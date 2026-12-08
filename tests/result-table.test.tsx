@@ -39,6 +39,32 @@ afterEach(() => {
 });
 
 describe("ResultTable", () => {
+  it.each(["1.234,56", "1234.56", "Sim", "true"])(
+    "finds the matching row when filtering by %s",
+    (filter) => {
+      const view = render(
+        <ResultTable
+          columns={["entidade", "realizado_rs", "ativo"]}
+          data={[
+            { entidade: "Alfa", realizado_rs: 1234.56, ativo: true },
+            { entidade: "Beta", realizado_rs: 2000, ativo: false }
+          ]}
+        />
+      );
+      const input = view.querySelector("input")!;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+
+      act(() => {
+        setValue.call(input, filter);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+      expect(view.textContent).toContain("1 de 2 linhas");
+      expect(view.querySelector("tbody")?.textContent).toContain("Alfa");
+      expect(view.querySelector("tbody")?.textContent).not.toContain("Beta");
+    }
+  );
+
   it("renders all result rows and exports the complete dataset to CSV", async () => {
     const view = render(
       <ResultTable
