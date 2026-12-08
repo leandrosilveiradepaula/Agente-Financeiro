@@ -18,7 +18,8 @@ describe("generateExecutiveSummary", () => {
   it.each([
     ["0,50%", "0,50%"],
     [" -1% ", "-1,00%"],
-    [0.5, "50,00%"]
+    [0.5, "50,00%"],
+    [0, "0,00%"]
   ])("formats budget variance %s as %s in the summary", (value, expected) => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
@@ -33,6 +34,26 @@ describe("generateExecutiveSummary", () => {
 
     expect(summary.paragraphs[0]).toContain(`equivalente a ${expected}.`);
   });
+
+  it.each([null, "", "indisponível"])(
+    "omits an unavailable budget variance percentage (%j)",
+    (percentage) => {
+      const summary = generateExecutiveSummary({
+        columns: varianceColumns,
+        data: [{
+          grupo_dre: "01 - RECEITA DE VENDAS",
+          realizado_rs: 90,
+          orcado_rs: 100,
+          variancia_rs: -10,
+          variancia_perc: percentage
+        }]
+      });
+      const paragraph = normalizeText(summary.paragraphs[0]);
+
+      expect(paragraph).toContain("com variação de -R$ 10,00.");
+      expect(paragraph).not.toContain("equivalente a");
+    }
+  );
 
   it("summarizes DRE budget variance tables without treating dimensions as numbers", () => {
     const summary = generateExecutiveSummary({
