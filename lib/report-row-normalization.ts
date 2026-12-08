@@ -68,6 +68,11 @@ export function parseReportNumber(value: unknown): number | null {
     return null;
   }
 
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
   let normalized = trimmed.replace(/\s+/g, "").replace(/R\$/gi, "");
   const negative = normalized.includes("-") || /^\(.*\)$/.test(normalized);
   normalized = normalized.replace(/[()-]/g, "").replace(/[^\d.,]/g, "");
