@@ -27,6 +27,10 @@ const DEFAULT_INTERFACE_SETTINGS: InterfaceSettings = {
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) {
+    return fallback;
+  }
+
   const parsed = typeof value === "number" ? value : Number(value);
 
   if (!Number.isFinite(parsed)) {
