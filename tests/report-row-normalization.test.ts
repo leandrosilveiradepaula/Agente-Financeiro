@@ -23,6 +23,22 @@ describe("report row normalization", () => {
     expect(parseReportNumber("1e309")).toBeNull();
   });
 
+  it.each(["100-200", "100+200", "--100", "(100", "100)"])(
+    "rejects misplaced signs or parentheses in %s",
+    (value) => {
+      expect(parseReportNumber(value)).toBeNull();
+    }
+  );
+
+  it("does not calculate variance from a value with an embedded sign", () => {
+    const row = normalizeReportRow({ realizado_rs: "100-200", orcado_rs: 100 });
+
+    expect(row.realizado_rs).toBe("100-200");
+    expect(row.variancia_rs).toBeUndefined();
+    expect(row.variancia_perc).toBeUndefined();
+    expect(row.tipo_variacao).toBeUndefined();
+  });
+
   it("parses grouped decimals with a dot decimal separator alongside Brazilian amounts", () => {
     expect(parseReportNumber("1,234.56")).toBe(1234.56);
     expect(parseReportNumber("(1,234,567.89)")).toBe(-1234567.89);
