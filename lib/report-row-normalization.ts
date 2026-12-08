@@ -78,8 +78,19 @@ export function parseReportNumber(value: unknown): number | null {
   }
 
   let normalized = trimmed.replace(/\s+/g, "").replace(/R\$/gi, "");
-  const negative = normalized.includes("-") || /^\(.*\)$/.test(normalized);
-  normalized = normalized.replace(/[()-]/g, "").replace(/[^\d.,]/g, "");
+  const parenthesized = /^\(.*\)$/.test(normalized);
+  const negative = parenthesized || normalized.startsWith("-");
+  if (parenthesized) {
+    normalized = normalized.slice(1, -1);
+  } else {
+    normalized = normalized.replace(/^[+-]/, "");
+  }
+
+  if (/[()+-]/.test(normalized)) {
+    return null;
+  }
+
+  normalized = normalized.replace(/[^\d.,]/g, "");
 
   if (!normalized) {
     return null;
