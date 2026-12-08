@@ -9,13 +9,15 @@ export function formatBRL(value: number): string {
   return value < 0 ? `-${formatted}` : formatted;
 }
 
-export function formatPercent(value: number, unit: "auto" | "percent" = "auto"): string {
-  const normalized = unit === "auto" && Math.abs(value) <= 1 ? value * 100 : value;
+export function toPercentagePoints(value: number, unit: "auto" | "percent" = "auto"): number {
+  return unit === "auto" && Math.abs(value) <= 1 ? value * 100 : value;
+}
 
+export function formatPercent(value: number, unit: "auto" | "percent" = "auto"): string {
   return `${new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
-  }).format(normalized)}%`;
+  }).format(toPercentagePoints(value, unit))}%`;
 }
 
 export function formatNumber(value: number): string {
