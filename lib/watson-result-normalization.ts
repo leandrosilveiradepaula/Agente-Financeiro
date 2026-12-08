@@ -117,7 +117,9 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(record.message).trim() ||
     asString(record.error).trim() ||
     asString(result.error_message).trim() ||
-    asString(result.errorMessage).trim();
+    asString(result.errorMessage).trim() ||
+    asString(result.message).trim() ||
+    asString(result.error).trim();
   const relatorioExecutivo =
     normalizeExecutiveSummary(record.relatorio_executivo) ??
     normalizeExecutiveSummary(result.relatorio_executivo);
