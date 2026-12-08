@@ -1,0 +1,47 @@
+name: Agente Financeiro validation offline
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: TypeScript, full tests and production build (isolated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leandrosilveiradepaula/agente-sql-langgraph
+          ref: 978e88b3a603184d81f7b3019faf06704c1b01a5
+          path: _shadow_langgraph_backend
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: _shadow_langgraph_backend/requirements.txt
+      - name: Install locked JavaScript dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install existing pinned local Shadow runtime
+        run: python -m pip install -r _shadow_langgraph_backend/requirements.txt
+      - name: Validate without external network or production credentials
+        shell: bash
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --init-groups --no-new-privs \
+              env -i PATH="$3" HOME="$4" LANGGRAPH_REPO_DIR="$5" PYTHON_EXECUTABLE="$6" \
+              NEXT_TELEMETRY_DISABLED=1 CI=true bash -euc "npm run lint; npm test; npm run build"
+          ' -- "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$GITHUB_WORKSPACE/_shadow_langgraph_backend" "$(command -v python)"
