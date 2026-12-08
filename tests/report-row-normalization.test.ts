@@ -10,6 +10,25 @@ describe("report row normalization", () => {
     expect(parseReportNumber(null)).toBeNull();
   });
 
+  it("parses scientific notation with signed exponents and rejects overflow", () => {
+    expect(parseReportNumber("1e-3")).toBe(0.001);
+    expect(parseReportNumber(" -2.5E+4 ")).toBe(-25000);
+    expect(parseReportNumber("1e309")).toBeNull();
+  });
+
+  it("uses scientific notation values to calculate report variance", () => {
+    const row = normalizeReportRow({
+      realizado_rs: "2.5e+4",
+      orcado_rs: "2e4"
+    });
+
+    expect(row.realizado_rs).toBe(25000);
+    expect(row.orcado_rs).toBe(20000);
+    expect(row.variancia_rs).toBe(5000);
+    expect(row.variancia_perc).toBe(25);
+    expect(row.tipo_variacao).toBe("Impacto positivo versus orçamento");
+  });
+
   it("calculates variance fields and impact type when Watson returns empty values", () => {
     const row = normalizeReportRow({
       grupo_dre: "14 - IMPOSTO SOBRE O LUCRO",
