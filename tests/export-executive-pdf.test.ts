@@ -51,6 +51,7 @@ describe("exportExecutivePdf", () => {
       data: [
         { variancia_perc: "0,50%" },
         { variancia_perc: "-1%" },
+        { variancia_perc: "(0,50%)" },
         { variancia_perc: 0.5 }
       ],
       metadata: {},
@@ -64,6 +65,7 @@ describe("exportExecutivePdf", () => {
     expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
       ["0,50%"],
       ["-1,00%"],
+      ["-0,50%"],
       ["50,00%"]
     ]);
   });
