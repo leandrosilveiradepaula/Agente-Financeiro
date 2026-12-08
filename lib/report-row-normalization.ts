@@ -57,6 +57,10 @@ function findRowValue(row: ResultRow, aliases: readonly string[]) {
   return normalizedAlias ? row[normalizedAlias] : undefined;
 }
 
+export function hasExplicitReportPercent(value: unknown): boolean {
+  return typeof value === "string" && /%\s*\)?$/.test(value.trim());
+}
+
 export function parseReportNumber(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;

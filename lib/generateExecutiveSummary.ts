@@ -1,5 +1,5 @@
 import { formatBRL, formatNumber, formatPercent } from "@/lib/number-formatting";
-import { parseReportNumber } from "@/lib/report-row-normalization";
+import { hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import type { ExecutiveSummaryResult, ResultRow } from "@/lib/types";
 
 export type ExecutiveSummaryInput = {
@@ -281,9 +281,7 @@ function budgetVarianceSummary(input: ExecutiveSummaryInput): ExecutiveSummaryRe
   const rawVariancePercent = value(main, variancePercentColumn);
   const parsedVariancePercent = parseReportNumber(rawVariancePercent);
   const variancePercentUnit =
-    typeof rawVariancePercent === "string" && rawVariancePercent.trim().endsWith("%")
-      ? "percent"
-      : "auto";
+    hasExplicitReportPercent(rawVariancePercent) ? "percent" : "auto";
   const variancePercent =
     parsedVariancePercent === null
       ? ""
