@@ -97,6 +97,10 @@ export function parseReportNumber(value: unknown): number | null {
   ) {
     normalized = normalized.replace(/,/g, "");
   } else if (normalized.includes(",")) {
+    if (!/^(?:\d*|\d{1,3}(?:\.\d{3})+),\d+$/.test(normalized)) {
+      return null;
+    }
+
     normalized = normalized.replace(/\./g, "").replace(",", ".");
   } else {
     const parts = normalized.split(".");
@@ -104,9 +108,11 @@ export function parseReportNumber(value: unknown): number | null {
     if (parts.length === 2 && parts[1].length === 3 && /^[1-9]\d{0,2}$/.test(parts[0])) {
       normalized = parts.join("");
     } else if (parts.length > 2) {
-      const decimal = parts.at(-1) ?? "";
-      const integer = parts.slice(0, -1).join("");
-      normalized = decimal.length === 3 ? `${integer}${decimal}` : `${integer}.${decimal}`;
+      if (!/^\d{1,3}(?:\.\d{3})+$/.test(normalized)) {
+        return null;
+      }
+
+      normalized = parts.join("");
     }
   }
 

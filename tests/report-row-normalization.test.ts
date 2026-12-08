@@ -82,6 +82,24 @@ describe("report row normalization", () => {
     expect(row.tipo_variacao).toBe("Impacto positivo versus orçamento");
   });
 
+  it.each(["1..200", "1.2.300", "12.34,56", "1..234,56"])(
+    "preserves malformed amount %s without deriving variance",
+    (value) => {
+      const row = normalizeReportRow({ realizado_rs: value, orcado_rs: 100 });
+
+      expect(parseReportNumber(value)).toBeNull();
+      expect(row.realizado_rs).toBe(value);
+      expect(row.variancia_rs).toBeUndefined();
+      expect(row.variancia_perc).toBeUndefined();
+      expect(row.tipo_variacao).toBeUndefined();
+    }
+  );
+
+  it("preserves valid Brazilian grouping with multiple separators", () => {
+    expect(parseReportNumber("1.234.567")).toBe(1234567);
+    expect(parseReportNumber("1.234.567,89")).toBe(1234567.89);
+  });
+
   it("uses populated aliases when canonical fields are empty, preserving explicit zero", () => {
     const row = normalizeReportRow({
       realizado_rs: null,
