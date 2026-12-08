@@ -47,6 +47,24 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(2);
   });
 
+  it.each([{ row_count: 33 }, { rowCount: "33" }])(
+    "preserves the reported count of a truncated nested result (%j)",
+    (count) => {
+      const rows = [{ marca: "A" }];
+      const result = normalizeWatsonResult({ result: { rows, truncated: true, ...count } });
+
+      expect(result.row_count).toBe(33);
+      expect(result.data).toEqual(rows);
+      expect(result.truncated).toBe(true);
+    }
+  );
+
+  it("gives the outer row count precedence, including zero", () => {
+    const result = normalizeWatsonResult({ row_count: 0, result: { rowCount: 33 } });
+
+    expect(result.row_count).toBe(0);
+  });
+
   it.each([{ columns: undefined }, { columns: [] }])("keeps nested columns in order with outer columns $columns", ({ columns }) => {
     const rows = [{ marca: "A", opex_rs: 25 }];
     const result = normalizeWatsonResult({
