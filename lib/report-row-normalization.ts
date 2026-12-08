@@ -86,7 +86,7 @@ export function parseReportNumber(value: unknown): number | null {
   } else {
     const parts = normalized.split(".");
 
-    if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3) {
+    if (parts.length === 2 && parts[1].length === 3 && /^[1-9]\d{0,2}$/.test(parts[0])) {
       normalized = parts.join("");
     } else if (parts.length > 2) {
       const decimal = parts.at(-1) ?? "";

@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { normalizeReportRow, parseReportNumber } from "@/lib/report-row-normalization";
 
 describe("report row normalization", () => {
+  it("preserves subunit dot decimals while recognizing Brazilian thousands", () => {
+    expect(parseReportNumber("0.125")).toBe(0.125);
+    expect(parseReportNumber("-0.125")).toBe(-0.125);
+    expect(parseReportNumber("0,125")).toBe(0.125);
+    expect(parseReportNumber("1.234")).toBe(1234);
+  });
+
   it("parses Brazilian currency and negative values", () => {
     expect(parseReportNumber("-R$ 999.476,60")).toBe(-999476.6);
     expect(parseReportNumber("R$ 1.234,56")).toBe(1234.56);
