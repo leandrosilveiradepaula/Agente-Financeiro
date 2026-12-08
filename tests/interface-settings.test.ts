@@ -52,6 +52,26 @@ describe("interface settings helpers", () => {
     });
   });
 
+  it("preserves valid preferences when stored PDF limits have invalid types", () => {
+    window.localStorage.setItem(
+      "ducklake-sql-agent-interface-settings",
+      JSON.stringify({
+        pdfMaxRows: { toString: null },
+        pdfMaxColumns: "7",
+        pdfMaxSqlLines: null,
+        pdfIncludeSql: false,
+        defaultResultMode: "manual"
+      })
+    );
+
+    expect(readInterfaceSettings()).toEqual({
+      ...getDefaultInterfaceSettings(),
+      pdfMaxColumns: 7,
+      pdfIncludeSql: false,
+      defaultResultMode: "manual"
+    });
+  });
+
   it("resets settings to defaults", () => {
     writeInterfaceSettings({
       ...getDefaultInterfaceSettings(),
