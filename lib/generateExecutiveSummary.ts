@@ -278,8 +278,13 @@ function budgetVarianceSummary(input: ExecutiveSummaryInput): ExecutiveSummaryRe
 
   const main = mainVarianceRow(data, varianceColumn);
   const mainLabel = rowLabel(main, columns);
+  const rawVariancePercent = value(main, variancePercentColumn);
+  const variancePercentUnit =
+    typeof rawVariancePercent === "string" && rawVariancePercent.trim().endsWith("%")
+      ? "percent"
+      : "auto";
   const variancePercent = variancePercentColumn
-    ? `, equivalente a ${formatPercent(numberValue(main, variancePercentColumn))}`
+    ? `, equivalente a ${formatPercent(parseReportNumber(rawVariancePercent) ?? 0, variancePercentUnit)}`
     : "";
   const highlights = varianceHighlights(data, columns, varianceColumn);
   const { negativeRows } = splitVarianceRows(data, varianceColumn);

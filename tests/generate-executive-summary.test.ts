@@ -15,6 +15,25 @@ describe("generateExecutiveSummary", () => {
     "tipo_variacao"
   ];
 
+  it.each([
+    ["0,50%", "0,50%"],
+    [" -1% ", "-1,00%"],
+    [0.5, "50,00%"]
+  ])("formats budget variance %s as %s in the summary", (value, expected) => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [{
+        grupo_dre: "01 - RECEITA DE VENDAS",
+        realizado_rs: 10050,
+        orcado_rs: 10000,
+        variancia_rs: 50,
+        variancia_perc: value
+      }]
+    });
+
+    expect(summary.paragraphs[0]).toContain(`equivalente a ${expected}.`);
+  });
+
   it("summarizes DRE budget variance tables without treating dimensions as numbers", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
