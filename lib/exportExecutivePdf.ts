@@ -106,7 +106,9 @@ function formatPdfTableValue(column: string, value: unknown): string {
   }
 
   if (normalizedColumn.includes("_perc") || normalizedColumn.startsWith("perc_")) {
-    return numericValue === null ? truncatePdfText(text) : formatPercent(numericValue);
+    return numericValue === null
+      ? truncatePdfText(text)
+      : formatPercent(numericValue, text.endsWith("%") ? "percent" : "auto");
   }
 
   if (numericValue !== null && typeof value === "number") {

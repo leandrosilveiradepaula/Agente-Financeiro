@@ -9,8 +9,8 @@ export function formatBRL(value: number): string {
   return value < 0 ? `-${formatted}` : formatted;
 }
 
-export function formatPercent(value: number): string {
-  const normalized = Math.abs(value) <= 1 ? value * 100 : value;
+export function formatPercent(value: number, unit: "auto" | "percent" = "auto"): string {
+  const normalized = unit === "auto" && Math.abs(value) <= 1 ? value * 100 : value;
 
   return `${new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 2,
