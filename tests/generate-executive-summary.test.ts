@@ -333,6 +333,24 @@ describe("generateExecutiveSummary", () => {
     expect(highlight).not.toContain("valor_total de");
   });
 
+  it.each([null, "", "indisponível", 0])(
+    "reports the ranking leader with metric %j only when it is numeric",
+    (leaderMetric) => {
+      const summary = generateExecutiveSummary({
+        columns: ["entidade", "ranking_opex", "opex_rs"],
+        data: [
+          { entidade: "Alfa", ranking_opex: 1, opex_rs: leaderMetric },
+          { entidade: "Beta", ranking_opex: 2, opex_rs: 2000 }
+        ]
+      });
+
+      const metricText = leaderMetric === 0 ? ", com opex_rs de R$ 0,00" : "";
+      expect(summary.highlights.map(normalizeText)).toEqual([
+        `ranking_opex: liderança na posição 1 para Alfa${metricText}.`
+      ]);
+    }
+  );
+
   it("handles ties at the best ranking position", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_geral"],

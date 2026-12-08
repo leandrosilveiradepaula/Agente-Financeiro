@@ -481,12 +481,10 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
     const leaders = numericRows.filter((item) => item.value === bestRank);
     const labels = leaders.map((item) => text(item.row, dimensionColumn, `linha ${item.index + 1}`));
     const metricColumn = relatedMetricColumn(rankingColumn, columns, data);
+    const leaderMetric = leaders.length === 1 ? optionalNumberValue(leaders[0].row, metricColumn) : null;
     const metricText =
-      metricColumn && leaders.length === 1
-        ? `, com ${metricColumn} de ${formatMetricValue(
-            metricColumn,
-            optionalNumberValue(leaders[0].row, metricColumn) ?? 0
-          )}`
+      metricColumn && leaderMetric !== null
+        ? `, com ${metricColumn} de ${formatMetricValue(metricColumn, leaderMetric)}`
         : "";
 
     return `${rankingColumn}: liderança na posição ${formatNumber(bestRank)} para ${labels.join(
