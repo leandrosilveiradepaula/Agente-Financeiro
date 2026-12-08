@@ -97,6 +97,16 @@ describe("normalizeWatsonResult", () => {
     expect(result.error_message).toBe("Execução falhou");
   });
 
+  it.each(["message", "error"])("preserves the nested %s diagnostic on failure", (key) => {
+    const result = normalizeWatsonResult({
+      result: { success: false, error_message: " ", [key]: " Tempo limite excedido " }
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Tempo limite excedido");
+    expect(result.error).toBe("Tempo limite excedido");
+  });
+
   it("preserves an outer failure when result reports success", () => {
     const result = normalizeWatsonResult({ success: false, result: { success: true } });
 
