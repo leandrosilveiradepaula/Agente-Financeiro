@@ -84,7 +84,12 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     };
   }
 
-  if (hasDiscardedManualRows(raw, normalized.data.length)) {
+  if (
+    hasDiscardedManualRows(raw, normalized.data.length) ||
+    normalized.data.some((row) =>
+      Object.values(row).some((value) => typeof value === "number" && !Number.isFinite(value))
+    )
+  ) {
     return { ...initialState, error: "Formato inesperado no retorno do Watson." };
   }
 

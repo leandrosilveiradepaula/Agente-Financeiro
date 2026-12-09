@@ -139,4 +139,25 @@ describe("manual Watson execution", () => {
     expect(result.response).toBeNull();
     expect(result.error).toBe("Nenhum dado encontrado no retorno.");
   });
+
+  it.each([
+    '{"rows":[{"valor":1e400}]}',
+    '[{"result":{"data":[{"valor":-1e400}]}}]'
+  ])("rejects numeric row values that overflow during JSON parsing: %s", (json) => {
+    expect(resolveManualWatsonExecution(json)).toEqual({
+      response: null,
+      isLoading: false,
+      error: "Formato inesperado no retorno do Watson.",
+      message: "",
+      source: "manual"
+    });
+  });
+
+  it("preserves finite numeric row values", () => {
+    const result = resolveManualWatsonExecution('{"rows":[{"valor":1e308,"zero":0}]}');
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ valor: 1e308, zero: 0 }]);
+    expect(result.response?.columns).toEqual(["valor", "zero"]);
+  });
 });
