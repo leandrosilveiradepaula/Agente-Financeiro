@@ -6,6 +6,10 @@ function getExecutiveReportHistoryStorageKey(userId?: string | null) {
   return userId ? `ducklake:report-history:${userId}` : null;
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry: unknown) => typeof entry === "string");
+}
+
 function isExecutiveReportHistoryItem(value: unknown): value is ExecutiveReportHistoryItem {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
@@ -20,11 +24,13 @@ function isExecutiveReportHistoryItem(value: unknown): value is ExecutiveReportH
     typeof item.sql === "string" &&
     typeof item.markdown === "string" &&
     typeof item.generated_at === "string" &&
+    Number.isFinite(Date.parse(item.generated_at)) &&
     typeof summary === "object" &&
     summary !== null &&
     typeof summary.title === "string" &&
-    Array.isArray(summary.paragraphs) &&
-    Array.isArray(summary.highlights)
+    isStringArray(summary.paragraphs) &&
+    isStringArray(summary.highlights) &&
+    (summary.warnings === undefined || isStringArray(summary.warnings))
   );
 }
 
