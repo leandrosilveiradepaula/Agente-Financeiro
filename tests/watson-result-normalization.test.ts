@@ -259,3 +259,52 @@ describe("normalizeWatsonResult", () => {
     expect(result.error).toBe("Falha na execução");
   });
 });
+
+it("requires explicit success values in both envelopes to be boolean", () => {
+  const rows = [{ marca: "A", valor: 10 }];
+  const columns = ["valor", "marca"];
+  const malformed = ["false", 0, 1, [], {}, [true], { success: true }];
+
+  for (const success of malformed) {
+    for (const outer of [true, false]) {
+      const result = normalizeWatsonResult({
+        ...(outer ? { success } : { success: true }),
+        result: {
+          ...(outer ? { success: true } : { success }),
+          rows,
+          columns,
+          error_message: " Falha "
+        }
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.data).toEqual(rows);
+      expect(result.columns).toEqual(columns);
+      expect(result.row_count).toBe(1);
+      expect(result.error_message).toBe("Falha");
+      expect(result.error).toBe("Falha");
+    }
+  }
+
+  const states = [
+    { fields: {}, succeeds: true },
+    { fields: { success: null }, succeeds: true },
+    { fields: { success: true }, succeeds: true },
+    { fields: { success: false }, succeeds: false }
+  ];
+
+  for (const outer of states) {
+    for (const nested of states) {
+      const result = normalizeWatsonResult({
+        ...outer.fields,
+        result: { ...nested.fields, rows, columns, error_message: " Falha " }
+      });
+
+      expect(result.success).toBe(outer.succeeds && nested.succeeds);
+      expect(result.data).toEqual(rows);
+      expect(result.columns).toEqual(columns);
+      expect(result.error_message).toBe("Falha");
+      expect(result.error).toBe("Falha");
+    }
+  }
+});
