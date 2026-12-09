@@ -220,4 +220,91 @@ describe("normalizeWatsonResult", () => {
     expect("grupo_dre" in result.data[0]).toBe(false);
     expect("realizado_rs" in result.data[0]).toBe(false);
   });
+
+  it.each([undefined, true])("prefers a nested failure diagnostic over an outer message when outer success is %s", (success) => {
+    const rows = [{ marca: "A", valor: -12.5 }];
+    const result = normalizeWatsonResult({
+      success,
+      message: "Solicitação recebida",
+      result: { success: false, error_message: " Tempo limite excedido ", columns: ["valor", "marca"], rows }
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Tempo limite excedido");
+    expect(result.error).toBe("Tempo limite excedido");
+    expect(result.columns).toEqual(["valor", "marca"]);
+    expect(result.data).toEqual(rows);
+  });
+
+  it("keeps the outer diagnostic when both envelopes report failure", () => {
+    const result = normalizeWatsonResult({
+      success: false,
+      error_message: "Falha externa",
+      result: { success: false, error_message: "Falha interna" }
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Falha externa");
+    expect(result.error).toBe("Falha externa");
+  });
+
+  it("falls back to the outer diagnostic when a nested failure has none", () => {
+    const result = normalizeWatsonResult({
+      message: "Falha na execução",
+      result: { success: false, error_message: " " }
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Falha na execução");
+    expect(result.error).toBe("Falha na execução");
+  });
+});
+
+it("requires explicit success values in both envelopes to be boolean", () => {
+  const rows = [{ marca: "A", valor: 10 }];
+  const columns = ["valor", "marca"];
+  const malformed = ["false", 0, 1, [], {}, [true], { success: true }];
+
+  for (const success of malformed) {
+    for (const outer of [true, false]) {
+      const result = normalizeWatsonResult({
+        ...(outer ? { success } : { success: true }),
+        result: {
+          ...(outer ? { success: true } : { success }),
+          rows,
+          columns,
+          error_message: " Falha "
+        }
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.data).toEqual(rows);
+      expect(result.columns).toEqual(columns);
+      expect(result.row_count).toBe(1);
+      expect(result.error_message).toBe("Falha");
+      expect(result.error).toBe("Falha");
+    }
+  }
+
+  const states = [
+    { fields: {}, succeeds: true },
+    { fields: { success: null }, succeeds: true },
+    { fields: { success: true }, succeeds: true },
+    { fields: { success: false }, succeeds: false }
+  ];
+
+  for (const outer of states) {
+    for (const nested of states) {
+      const result = normalizeWatsonResult({
+        ...outer.fields,
+        result: { ...nested.fields, rows, columns, error_message: " Falha " }
+      });
+
+      expect(result.success).toBe(outer.succeeds && nested.succeeds);
+      expect(result.data).toEqual(rows);
+      expect(result.columns).toEqual(columns);
+      expect(result.error_message).toBe("Falha");
+      expect(result.error).toBe("Falha");
+    }
+  }
 });

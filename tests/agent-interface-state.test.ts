@@ -29,6 +29,24 @@ describe("agent interface state helpers", () => {
     expect(isLatestInterfaceRequest(2, 2)).toBe(true);
     expect(isLatestInterfaceRequest(1, 2)).toBe(false);
   });
+
+  it("creates independent deterministic reset snapshots", () => {
+    const first = createNewSqlGenerationResetState();
+    const second = createNewSqlGenerationResetState();
+
+    expect(first).toEqual(second);
+    first.generation.error = "previous error";
+    first.execution.message = "previous message";
+    expect(second.generation.error).toBe("");
+    expect(second.execution.message).toBe("");
+    expect(createNewSqlGenerationResetState()).toEqual(second);
+  });
+
+  it("compares request identifiers without accepting older or future responses", () => {
+    expect(isLatestInterfaceRequest(0, 0)).toBe(true);
+    expect(isLatestInterfaceRequest(0, 1)).toBe(false);
+    expect(isLatestInterfaceRequest(2, 1)).toBe(false);
+  });
 });
 
 describe("manual Watson execution", () => {
@@ -56,5 +74,90 @@ describe("manual Watson execution", () => {
     expect(result.response?.columns).toEqual(["marca"]);
     expect(result.response?.data).toEqual([{ marca: "A" }]);
     expect(result.message).toContain("Colunas inferidas");
+  });
+
+  it.each([
+    ["not json", "JSON inválido. Verifique o conteúdo colado."],
+    ["null", "Nenhum dado encontrado no retorno."],
+    ['{"rows":[]}', "Nenhum dado encontrado no retorno."],
+    ['{"rows":[{}]}', "Formato inesperado no retorno do Watson."]
+  ])("rejects invalid or empty input %s", (json, error) => {
+    expect(resolveManualWatsonExecution(json)).toEqual({
+      response: null,
+      isLoading: false,
+      error,
+      message: "",
+      source: "manual"
+    });
+  });
+
+  it.each([
+    { rows: [{ marca: "A" }, { marca: { nome: "B" } }] },
+    { result: { data: [{ marca: "A" }, null] } },
+    [{ data: [42] }]
+  ])("rejects results when normalization would discard rows: %j", (payload) => {
+    expect(resolveManualWatsonExecution(JSON.stringify(payload))).toEqual({
+      response: null,
+      isLoading: false,
+      error: "Formato inesperado no retorno do Watson.",
+      message: "",
+      source: "manual"
+    });
+  });
+
+  it("preserves a reported failure even when its rows are invalid", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      success: false,
+      error_message: "Consulta interrompida",
+      rows: [null]
+    }));
+
+    expect(result.error).toBe("Consulta interrompida");
+    expect(result.response).toBeNull();
+  });
+
+  it("retains valid explicit columns and rows without inspecting unused fallback rows", () => {
+    const rows = [{ marca: "A", valor: 0 }, { marca: "B", valor: null }];
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["marca", "valor"],
+      data: rows,
+      result: { rows: [null] }
+    }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.columns).toEqual(["marca", "valor"]);
+    expect(result.response?.data).toEqual(rows);
+    expect(result.message).toBe("Resultado carregado com sucesso.");
+  });
+
+  it("honors an explicit empty row array over a populated fallback", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      data: [],
+      result: { rows: [{ marca: "A" }] }
+    }));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("Nenhum dado encontrado no retorno.");
+  });
+
+  it.each([
+    '{"rows":[{"valor":1e400}]}',
+    '[{"result":{"data":[{"valor":-1e400}]}}]'
+  ])("rejects numeric row values that overflow during JSON parsing: %s", (json) => {
+    expect(resolveManualWatsonExecution(json)).toEqual({
+      response: null,
+      isLoading: false,
+      error: "Formato inesperado no retorno do Watson.",
+      message: "",
+      source: "manual"
+    });
+  });
+
+  it("preserves finite numeric row values", () => {
+    const result = resolveManualWatsonExecution('{"rows":[{"valor":1e308,"zero":0}]}');
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ valor: 1e308, zero: 0 }]);
+    expect(result.response?.columns).toEqual(["valor", "zero"]);
   });
 });

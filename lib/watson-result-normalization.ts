@@ -59,6 +59,15 @@ function readColumns(value: unknown): string[] {
     : [];
 }
 
+function readErrorMessage(record: UnknownRecord): string {
+  return (
+    asString(record.error_message).trim() ||
+    asString(record.errorMessage).trim() ||
+    asString(record.message).trim() ||
+    asString(record.error).trim()
+  );
+}
+
 function normalizeExecutiveSummary(value: unknown): ExecutiveSummaryResult | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -114,15 +123,12 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asNumber(result.row_count) ??
     asNumber(result.rowCount) ??
     data.length;
+  const outerErrorMessage = readErrorMessage(record);
+  const nestedErrorMessage = readErrorMessage(result);
   const errorMessage =
-    asString(record.error_message).trim() ||
-    asString(record.errorMessage).trim() ||
-    asString(record.message).trim() ||
-    asString(record.error).trim() ||
-    asString(result.error_message).trim() ||
-    asString(result.errorMessage).trim() ||
-    asString(result.message).trim() ||
-    asString(result.error).trim();
+    result.success === false && record.success !== false
+      ? nestedErrorMessage || outerErrorMessage
+      : outerErrorMessage || nestedErrorMessage;
   const relatorioExecutivo =
     normalizeExecutiveSummary(record.relatorio_executivo) ??
     normalizeExecutiveSummary(result.relatorio_executivo);
@@ -134,7 +140,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(result.relatorio_executivo_markdown).trim();
 
   return {
-    success: Boolean(record.success ?? true) && Boolean(result.success ?? true),
+    success: (record.success == null || record.success === true) && (result.success == null || result.success === true),
     query_id:
       asString(record.query_id).trim() ||
       asString(record.queryId).trim() ||
