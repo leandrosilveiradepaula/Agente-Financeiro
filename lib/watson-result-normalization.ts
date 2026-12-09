@@ -140,7 +140,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(result.relatorio_executivo_markdown).trim();
 
   return {
-    success: Boolean(record.success ?? true) && Boolean(result.success ?? true),
+    success: (record.success == null || record.success === true) && (result.success == null || result.success === true),
     query_id:
       asString(record.query_id).trim() ||
       asString(record.queryId).trim() ||
