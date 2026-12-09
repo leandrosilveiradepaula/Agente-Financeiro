@@ -42,6 +42,18 @@ function includesNormalized(haystack: string, needle: string) {
   return normalizeBenchmarkText(haystack).includes(normalizeBenchmarkText(needle));
 }
 
+function isValidTime(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
 export function validateBenchmarkResponse({
   benchmarkCase,
   generateResponse,
@@ -57,37 +69,81 @@ export function validateBenchmarkResponse({
   executionTimeMs: number;
   totalTimeMs: number;
 }): BenchmarkCaseResult {
-  const summary = executeResponse.relatorio_executivo ?? executeResponse.executive_summary;
+  const summary = executeResponse?.relatorio_executivo ?? executeResponse?.executive_summary;
+  const summaryRecord = isRecord(summary) ? summary : undefined;
+  const summaryIntent = summaryRecord?.intent;
+  const generatedIntent = generateResponse?.detected_intent;
   const actualIntent =
-    summary?.intent ?? generateResponse.detected_intent ?? "nao_informado";
+    (typeof summaryIntent === "string" ? summaryIntent : undefined) ??
+    (typeof generatedIntent === "string" ? generatedIntent : undefined) ??
+    "nao_informado";
   const validationMessages: string[] = [];
 
-  if (!generateResponse.success) {
+  if (generateResponse?.success !== true) {
     validationMessages.push("Geração SQL não retornou success true.");
   }
 
-  if (!executeResponse.success) {
+  if (executeResponse?.success !== true) {
     validationMessages.push("Execução Watson não retornou success true.");
   }
 
-  if (!executeResponse.columns.length) {
+  if (!isStringArray(executeResponse?.columns)) {
+    validationMessages.push("Resposta com columns inválidas.");
+  } else if (!executeResponse.columns.length) {
     validationMessages.push("Resposta sem columns.");
   }
 
-  if (!executeResponse.data.length) {
+  if (!Array.isArray(executeResponse?.data) || !executeResponse.data.every(isRecord)) {
+    validationMessages.push("Resposta com data inválida.");
+  } else if (!executeResponse.data.length) {
     validationMessages.push("Resposta sem data.");
   }
 
-  if (executeResponse.row_count <= 0) {
+  const rowCount = executeResponse?.row_count;
+  if (typeof rowCount !== "number" || !Number.isSafeInteger(rowCount) || rowCount < 0) {
+    validationMessages.push("row_count inválido.");
+  } else if (rowCount === 0) {
     validationMessages.push("row_count não é maior que zero.");
   }
 
   if (!summary) {
     validationMessages.push("Relatório executivo ausente.");
+  } else if (!summaryRecord) {
+    validationMessages.push("Relatório executivo inválido.");
   }
 
-  if (!executeResponse.relatorio_executivo_markdown) {
+  if (summaryRecord) {
+    for (const field of ["paragraphs", "highlights", "warnings"] as const) {
+      if ((field !== "warnings" || summaryRecord[field] !== undefined) && !isStringArray(summaryRecord[field])) {
+        validationMessages.push(`Relatório executivo com ${field} inválido.`);
+      }
+    }
+    if (summaryIntent !== undefined && typeof summaryIntent !== "string") {
+      validationMessages.push("Intenção do relatório executivo inválida.");
+    }
+  }
+  if (generatedIntent !== undefined && typeof generatedIntent !== "string") {
+    validationMessages.push("Intenção da geração SQL inválida.");
+  }
+
+  if (!executeResponse?.relatorio_executivo_markdown) {
     validationMessages.push("Markdown executivo ausente.");
+  } else if (typeof executeResponse.relatorio_executivo_markdown !== "string") {
+    validationMessages.push("Markdown executivo inválido.");
+  }
+
+  if (executeResponse?.query_id !== undefined && typeof executeResponse.query_id !== "string") {
+    validationMessages.push("query_id inválido.");
+  }
+
+  for (const [name, value] of [
+    ["generationTimeMs", generationTimeMs],
+    ["executionTimeMs", executionTimeMs],
+    ["totalTimeMs", totalTimeMs]
+  ] as const) {
+    if (!isValidTime(value)) {
+      validationMessages.push(`${name} inválido.`);
+    }
   }
 
   if (actualIntent !== benchmarkCase.expectedIntent) {
@@ -96,12 +152,11 @@ export function validateBenchmarkResponse({
     );
   }
 
-  const summaryText = [
-    ...(summary?.paragraphs ?? []),
-    ...(summary?.highlights ?? []),
-    ...(summary?.warnings ?? [])
-  ].join(" ");
-  const warningText = (summary?.warnings ?? []).join(" ");
+  const paragraphs = isStringArray(summaryRecord?.paragraphs) ? summaryRecord.paragraphs : [];
+  const highlights = isStringArray(summaryRecord?.highlights) ? summaryRecord.highlights : [];
+  const warnings = isStringArray(summaryRecord?.warnings) ? summaryRecord.warnings : [];
+  const summaryText = [...paragraphs, ...highlights, ...warnings].join(" ");
+  const warningText = warnings.join(" ");
 
   for (const expectedText of benchmarkCase.expectedTexts) {
     if (!includesNormalized(summaryText, expectedText)) {
@@ -121,24 +176,25 @@ export function validateBenchmarkResponse({
     question: benchmarkCase.question,
     expectedIntent: benchmarkCase.expectedIntent,
     actualIntent,
-    queryId: executeResponse.query_id || undefined,
-    rowCount: executeResponse.row_count,
-    generationTimeMs,
-    executionTimeMs,
-    totalTimeMs,
+    queryId: typeof executeResponse?.query_id === "string" ? executeResponse.query_id || undefined : undefined,
+    rowCount: typeof rowCount === "number" && Number.isSafeInteger(rowCount) && rowCount >= 0 ? rowCount : undefined,
+    generationTimeMs: isValidTime(generationTimeMs) ? generationTimeMs : undefined,
+    executionTimeMs: isValidTime(executionTimeMs) ? executionTimeMs : undefined,
+    totalTimeMs: isValidTime(totalTimeMs) ? totalTimeMs : undefined,
     validationMessages: validationMessages.length ? validationMessages : ["Critérios aprovados."],
     executedAt: new Date().toISOString()
   };
 }
 
 function average(values: Array<number | undefined>) {
-  const numbers = values.filter((value): value is number => typeof value === "number");
+  const numbers = values.filter(isValidTime);
 
   if (!numbers.length) {
     return null;
   }
 
-  return numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
+  // Incremental averaging avoids overflowing the sum of finite durations.
+  return numbers.reduce((mean, value, index) => mean + (value - mean) / (index + 1), 0);
 }
 
 export function summarizeBenchmarkResults(results: BenchmarkCaseResult[]): BenchmarkSummary {
@@ -156,6 +212,9 @@ export function summarizeBenchmarkResults(results: BenchmarkCaseResult[]): Bench
 function formatMs(value?: number | null) {
   if (value === null || value === undefined) {
     return "Não informado";
+  }
+  if (!isValidTime(value)) {
+    return "Inválido";
   }
 
   return `${Math.round(value)} ms`;
