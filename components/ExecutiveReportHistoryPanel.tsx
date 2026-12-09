@@ -41,6 +41,18 @@ function formatDate(value: string) {
   }).format(date);
 }
 
+function formatComparisonDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Data indisponível";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
 export function ExecutiveReportHistoryPanel({
   items,
   onRemoveItem,
@@ -52,6 +64,7 @@ export function ExecutiveReportHistoryPanel({
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState<ReportPeriod>("all");
   const [openedId, setOpenedId] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const searchId = useId();
   const periodId = useId();
   const terms = searchText(query).trim().split(/\s+/).filter(Boolean);
@@ -66,6 +79,23 @@ export function ExecutiveReportHistoryPanel({
       date >= now - Number(period) * 24 * 60 * 60 * 1000;
   });
   const filtered = terms.length > 0 || period !== "all";
+
+  // Discard selections as soon as they leave the visible list, so resetting a
+  // filter or receiving an updated history cannot restore a stale selection.
+  const visibleSelectedIds = selectedIds.filter((id) => visibleItems.some((item) => item.id === id));
+  if (visibleSelectedIds.length !== selectedIds.length) {
+    setSelectedIds(visibleSelectedIds);
+  }
+  const comparisonItems = visibleSelectedIds
+    .map((id) => visibleItems.find((item) => item.id === id))
+    .filter((item): item is ExecutiveReportHistoryItem => item !== undefined);
+
+  function toggleComparison(id: string) {
+    setSelectedIds((current) => {
+      if (current.includes(id)) return current.filter((selectedId) => selectedId !== id);
+      return current.length < 2 ? [...current, id] : current;
+    });
+  }
 
   function resetFilters() {
     setQuery("");
@@ -169,6 +199,49 @@ export function ExecutiveReportHistoryPanel({
         </div>
       ) : null}
 
+      {items.length > 0 ? (
+        <p className="mb-3 text-sm text-steel">
+          Selecione dois relatórios visíveis para comparar. {visibleSelectedIds.length} de 2 selecionados.
+        </p>
+      ) : null}
+
+      {comparisonItems.length === 2 ? (
+        <section aria-label="Comparação de relatórios" className="mb-4 space-y-3">
+          <h3 className="font-semibold text-ink">Comparação de relatórios</h3>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {comparisonItems.map((item) => (
+              <article key={item.id} className="min-w-0 space-y-3 break-words rounded-md border border-slate-200 bg-white p-3 text-sm leading-6 text-slate-700">
+                <h4 className="font-semibold text-ink">{item.summary.title || "Relatório executivo"}</h4>
+                <p><span className="font-semibold">Pergunta: </span>{item.question || "Pergunta não informada."}</p>
+                <p><span className="font-semibold">Data: </span>{formatComparisonDate(item.generated_at)}</p>
+                <div>
+                  <h5 className="font-semibold text-ink">Resumo executivo salvo</h5>
+                  {textItems(item.summary.paragraphs).length ? (
+                    textItems(item.summary.paragraphs).map((paragraph, index) => <p key={index}>{paragraph}</p>)
+                  ) : <p className="text-steel">Resumo indisponível.</p>}
+                </div>
+                <div>
+                  <h5 className="font-semibold text-ink">Destaques</h5>
+                  {textItems(item.summary.highlights).length ? (
+                    <ul className="list-disc space-y-1 pl-5">
+                      {textItems(item.summary.highlights).map((highlight, index) => <li key={index}>{highlight}</li>)}
+                    </ul>
+                  ) : <p className="text-steel">Nenhum destaque salvo.</p>}
+                </div>
+                <div>
+                  <h5 className="font-semibold text-ink">Observações</h5>
+                  {textItems(item.summary.warnings).length ? (
+                    <ul className="list-disc space-y-1 pl-5">
+                      {textItems(item.summary.warnings).map((warning, index) => <li key={index}>{warning}</li>)}
+                    </ul>
+                  ) : <p className="text-steel">Nenhuma observação salva.</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {visibleItems.length ? (
         <div className="flex max-h-[520px] flex-col gap-2 overflow-auto pr-1">
           {visibleItems.map((item) => (
@@ -188,6 +261,13 @@ export function ExecutiveReportHistoryPanel({
               <p className="mt-1 line-clamp-3 text-sm leading-5 text-steel">
                 {item.question || "Pergunta não informada."}
               </p>
+              <label className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-ink">
+                <input type="checkbox" checked={visibleSelectedIds.includes(item.id)}
+                  disabled={!visibleSelectedIds.includes(item.id) && visibleSelectedIds.length >= 2}
+                  onChange={() => toggleComparison(item.id)} />
+                Selecionar para comparação
+                <span className="sr-only">: {item.summary.title || "Relatório executivo"} — {item.question || "Pergunta não informada."}</span>
+              </label>
               <div className="mt-2 flex flex-wrap gap-2 text-xs text-steel">
                 {item.query_id ? (
                   <span className="rounded-md bg-white px-2 py-1">ID {item.query_id}</span>
