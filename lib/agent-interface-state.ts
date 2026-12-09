@@ -43,13 +43,17 @@ export function isLatestInterfaceRequest(requestId: number, latestRequestId: num
   return requestId === latestRequestId;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function hasDiscardedManualRows(raw: unknown, retainedCount: number): boolean {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record: Record<string, unknown> =
-    typeof payload === "object" && payload !== null && !Array.isArray(payload) ? payload : {};
+    isRecord(payload) ? payload : {};
   const nested = record.result;
   const result: Record<string, unknown> =
-    typeof nested === "object" && nested !== null && !Array.isArray(nested) ? nested : {};
+    isRecord(nested) ? nested : {};
   const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
 
   return Array.isArray(rowSource) && rowSource.length !== retainedCount;
