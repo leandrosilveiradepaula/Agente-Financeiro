@@ -43,6 +43,22 @@ export function isLatestInterfaceRequest(requestId: number, latestRequestId: num
   return requestId === latestRequestId;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasDiscardedManualRows(raw: unknown, retainedCount: number): boolean {
+  const payload = Array.isArray(raw) ? raw[0] : raw;
+  const record: Record<string, unknown> =
+    isRecord(payload) ? payload : {};
+  const nested = record.result;
+  const result: Record<string, unknown> =
+    isRecord(nested) ? nested : {};
+  const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
+
+  return Array.isArray(rowSource) && rowSource.length !== retainedCount;
+}
+
 export function resolveManualWatsonExecution(json: string): ExecutionStateSnapshot {
   const initialState = {
     response: null,
@@ -66,6 +82,10 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
       ...initialState,
       error: normalized.error_message || "A execução no Watson falhou."
     };
+  }
+
+  if (hasDiscardedManualRows(raw, normalized.data.length)) {
+    return { ...initialState, error: "Formato inesperado no retorno do Watson." };
   }
 
   if (!normalized.data.length) {
