@@ -104,8 +104,11 @@ function asBoolean(value: unknown): boolean | undefined {
 }
 
 function asNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) {
+    return undefined;
+  }
   const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 function normalizeCacheMetadata(payload: unknown): SqlGenerationCacheMetadata | undefined {
