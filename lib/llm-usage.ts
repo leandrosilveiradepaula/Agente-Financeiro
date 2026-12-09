@@ -48,9 +48,7 @@ export function normalizePositiveInteger(value: unknown): number | null {
         ? Number(value)
         : NaN;
 
-  if (!Number.isFinite(numericValue) || numericValue < 0) return null;
-
-  return Math.round(numericValue);
+  return Number.isSafeInteger(numericValue) && numericValue >= 0 ? numericValue : null;
 }
 
 function firstInteger(root: unknown, paths: string[][]) {
@@ -104,7 +102,9 @@ export function extractLlmUsageFromResponse(raw: unknown): NormalizedLlmUsage {
 
   const totalTokens =
     directTotalTokens ??
-    (promptTokens !== null && completionTokens !== null ? promptTokens + completionTokens : null);
+    (promptTokens !== null && completionTokens !== null
+      ? normalizePositiveInteger(promptTokens + completionTokens)
+      : null);
 
   const hasUsage = promptTokens !== null || completionTokens !== null || totalTokens !== null;
 
@@ -147,11 +147,15 @@ export function calculateEstimatedLlmCostUsd(input: LlmUsageInput) {
   const outputCost = normalizeCostPer1M(input.outputCostPer1M);
 
   if (inputCost === null || outputCost === null) return null;
-  if (input.promptTokens === null || input.promptTokens === undefined) return null;
-  if (input.completionTokens === null || input.completionTokens === undefined) return null;
+  if (typeof input.promptTokens !== "number" ||
+      !Number.isSafeInteger(input.promptTokens) || input.promptTokens < 0) return null;
+  if (typeof input.completionTokens !== "number" ||
+      !Number.isSafeInteger(input.completionTokens) || input.completionTokens < 0) return null;
 
-  return (input.promptTokens / 1_000_000) * inputCost +
+  const estimate = (input.promptTokens / 1_000_000) * inputCost +
     (input.completionTokens / 1_000_000) * outputCost;
+
+  return Number.isFinite(estimate) && estimate >= 0 ? estimate : null;
 }
 
 export function calculateEstimatedSavingsUsd(input: {
