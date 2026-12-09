@@ -107,3 +107,29 @@ describe("normalizeGenerateSqlResponse", () => {
     });
   });
 });
+
+describe("cache hit count normalization", () => {
+  const cases: [string, unknown, number | undefined][] = [
+    ["zero", 0, 0],
+    ["positive integer", 7, 7],
+    ["numeric string", " 42 ", 42],
+    ["null", null, undefined],
+    ["true", true, undefined],
+    ["false", false, undefined],
+    ["whitespace", " \t\n", undefined],
+    ["object", {}, undefined],
+    ["negative", -1, undefined],
+    ["fraction", 1.5, undefined],
+    ["NaN", NaN, undefined],
+    ["Infinity", Infinity, undefined],
+    ["negative Infinity", -Infinity, undefined],
+    ["unsafe integer", Number.MAX_SAFE_INTEGER + 1, undefined]
+  ];
+
+  it.each(cases)("normalizes %s", (_label, hitCount, expected) => {
+    const response = normalizeGenerateSqlResponse({ cache: { hit_count: hitCount } });
+
+    expect(response.cache).toBeDefined();
+    expect(response.cache?.hit_count).toBe(expected);
+  });
+});
