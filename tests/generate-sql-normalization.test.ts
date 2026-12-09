@@ -133,3 +133,32 @@ describe("cache hit count normalization", () => {
     expect(response.cache?.hit_count).toBe(expected);
   });
 });
+
+it("accepts only explicit boolean success or infers it from SQL when nullish", () => {
+  const sql = "SELECT 1";
+  const validation_status = "explicit_status";
+
+  for (const success of [false, "false", "true", "", 0, 1, {}, []]) {
+    const response = normalizeGenerateSqlResponse({ success, sql, validation_status });
+    expect(response.success).toBe(false);
+    expect(response.sql).toBe(sql);
+    expect(response.validation_status).toBe(validation_status);
+  }
+
+  for (const inputSql of [sql, ""]) {
+    const explicit = normalizeGenerateSqlResponse({ success: true, sql: inputSql, validation_status });
+    expect(explicit.success).toBe(true);
+    expect(explicit.sql).toBe(inputSql);
+    expect(explicit.validation_status).toBe(validation_status);
+
+    for (const payload of [
+      { success: null, sql: inputSql, validation_status },
+      { sql: inputSql, validation_status }
+    ]) {
+      const response = normalizeGenerateSqlResponse(payload);
+      expect(response.success).toBe(Boolean(inputSql));
+      expect(response.sql).toBe(inputSql);
+      expect(response.validation_status).toBe(validation_status);
+    }
+  }
+});

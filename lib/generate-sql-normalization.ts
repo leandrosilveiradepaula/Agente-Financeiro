@@ -159,7 +159,7 @@ export function normalizeGenerateSqlResponse(raw: unknown): GenerateSqlResponse 
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const sql = findSql(payload);
-  const success = Boolean(record.success ?? sql);
+  const success = record.success == null ? Boolean(sql) : record.success === true;
   const explicitValidationStatus = firstValidationStatusByPath(payload);
 
   return {
