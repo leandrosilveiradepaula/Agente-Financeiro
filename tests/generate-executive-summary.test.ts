@@ -383,6 +383,45 @@ describe("generateExecutiveSummary", () => {
     expect(highlights).toContain("B");
   });
 
+  it("identifies budget variance rows by sector when preferred dimensions are absent", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["setor", "realizado_rs", "orcado_rs", "variancia_rs"],
+      data: [
+        { setor: "Logística", realizado_rs: 70, orcado_rs: 100, variancia_rs: -30 },
+        { setor: "Vendas", realizado_rs: 110, orcado_rs: 100, variancia_rs: 10 }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("em Logística,");
+    expect(summary.highlights.join(" ")).toContain("Maior variação negativa: Logística,");
+    expect(summary.highlights.join(" ")).toContain("Maior variação positiva: Vendas,");
+    expect([...summary.paragraphs, ...summary.highlights].join(" ")).not.toContain("linha não identificada");
+  });
+
+  it("falls back to populated descriptive labels without replacing preferred dimensions", () => {
+    const columns = ["grupo_dre", "setor", "descricao", "realizado_rs", "orcado_rs", "variancia_rs"];
+    const summary = generateExecutiveSummary({
+      columns,
+      data: [
+        { grupo_dre: "", setor: "", descricao: "Frete", realizado_rs: 80, orcado_rs: 100, variancia_rs: -20 },
+        { grupo_dre: "Receita", setor: "Vendas", descricao: "Produtos", realizado_rs: 110, orcado_rs: 100, variancia_rs: 10 }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("em Frete,");
+    expect(summary.highlights.join(" ")).toContain("Maior variação positiva: Receita,");
+    expect(summary.highlights.join(" ")).not.toContain("Maior variação positiva: Vendas,");
+  });
+
+  it("keeps the unidentified label when no descriptive field is populated", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["setor", "descricao", "realizado_rs", "orcado_rs", "variancia_rs"],
+      data: [{ setor: null, descricao: "", realizado_rs: 80, orcado_rs: 100, variancia_rs: -20 }]
+    });
+
+    expect(summary.paragraphs[0]).toContain("em linha não identificada,");
+  });
+
   it("uses the largest absolute variance as the main sentence", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
