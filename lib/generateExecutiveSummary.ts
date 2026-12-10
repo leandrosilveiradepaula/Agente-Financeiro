@@ -45,8 +45,7 @@ const CATEGORY_PATTERNS = [
 
 const METRIC_PATTERNS = [
   /_rs$/,
-  /_perc$/,
-  /^perc_/,
+  /(^|_)perc(_|$)/,
   /percentual/,
   /^ranking_/,
   /rank/,
@@ -142,7 +141,7 @@ function formatMetricValue(column: string, metricValue: number, rawValue: unknow
     return formatBRL(metricValue);
   }
 
-  if (normalized.endsWith("_perc") || normalized.startsWith("perc_") || normalized.includes("percentual")) {
+  if (/(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual")) {
     return formatPercent(metricValue, hasExplicitReportPercent(rawValue) ? "percent" : "auto");
   }
 
