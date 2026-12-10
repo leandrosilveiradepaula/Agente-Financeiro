@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCellValue, isPercentageDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
+import { formatCellValue, isNumericDisplayColumn, isPercentageDisplayColumn, isRankingDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
 
 describe("toPercentagePoints", () => {
   it("converts decimal ratios without introducing comparison errors", () => {
@@ -27,6 +27,23 @@ describe("ranking display", () => {
       expect(formatCellValue(column, 0.5)).toBe("0.5");
     }
   );
+
+  it.each(["rank_perc_rol", "posição_por_perc_rol", "classificação_valor_rs", "RANK-VALOR-RS"])(
+    "treats the position alias %s as a ranking, not its underlying metric",
+    (column) => {
+      expect(isRankingDisplayColumn(column)).toBe(true);
+      expect(isNumericDisplayColumn(column)).toBe(true);
+      expect(isPercentageDisplayColumn(column)).toBe(false);
+      expect(formatCellValue(column, 1)).toBe("1");
+      expect(formatCellValue(column, 2)).toBe("2");
+      expect(formatCellValue(column, 0.5)).toBe("0.5");
+    }
+  );
+
+  it("does not mistake embedded position words for ranking tokens", () => {
+    expect(isRankingDisplayColumn("composicao_perc")).toBe(false);
+    expect(formatCellValue("composicao_perc", 0.5)).toBe("50,00%");
+  });
 
   it("still formats non-ranking percentage and currency columns normally", () => {
     expect(formatCellValue("resultado_perc_rol", 0.5)).toBe("50,00%");

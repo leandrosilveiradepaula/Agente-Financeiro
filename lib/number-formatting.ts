@@ -33,11 +33,18 @@ export function formatNumber(value: number): string {
   }).format(value);
 }
 
+export function isRankingDisplayColumn(column: string): boolean {
+  const normalized = column.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  // Preserve the existing broad "ranking" match while recognizing the other
+  // position names used by executive summaries as whole tokens.
+  return normalized.includes("ranking") || /(^|[^a-z0-9])(rank|posicao|classificacao)(?=$|[^a-z0-9])/.test(normalized);
+}
+
 export function isPercentageDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
   // Rankings are positions even when named after a percentage or currency metric.
   // Currency formatting takes precedence over percentages for other columns.
-  return !normalizedColumn.includes("ranking") && !normalizedColumn.endsWith("_rs") &&
+  return !isRankingDisplayColumn(column) && !normalizedColumn.endsWith("_rs") &&
     (normalizedColumn.includes("perc") || normalizedColumn.includes("%"));
 }
 
@@ -56,7 +63,7 @@ export function formatCellValue(column: string, value: unknown): string {
 
   const normalizedColumn = column.toLowerCase();
 
-  if (normalizedColumn.includes("ranking")) {
+  if (isRankingDisplayColumn(column)) {
     // Do not turn an invalid fractional position into a different rank.
     return Number.isSafeInteger(value) && value > 0 ? formatNumber(value) : String(value);
   }
@@ -78,6 +85,6 @@ export function isNumericDisplayColumn(column: string): boolean {
     normalizedColumn.endsWith("_rs") ||
     normalizedColumn.includes("perc") ||
     normalizedColumn.includes("%") ||
-    normalizedColumn.includes("ranking")
+    isRankingDisplayColumn(column)
   );
 }
