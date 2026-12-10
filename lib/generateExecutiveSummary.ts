@@ -140,6 +140,15 @@ function validNumericRows(data: ResultRow[], column: string) {
     .filter((item): item is { row: ResultRow; index: number; value: number } => item.value !== null);
 }
 
+function validRankingRows(data: ResultRow[], column: string) {
+  // Monetary and percentage values can be parsed as numbers, but they are not
+  // ranking positions and must not determine a leader.
+  return validNumericRows(data, column).filter(({ row }) => {
+    const rawValue = value(row, column);
+    return !hasExplicitReportCurrency(rawValue) && !hasExplicitReportPercent(rawValue);
+  });
+}
+
 function byNumber(data: ResultRow[], column: string, direction: "asc" | "desc") {
   return [...data].sort((a, b) => {
     const diff = numberValue(a, column) - numberValue(b, column);
@@ -433,10 +442,10 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
 
   const best = useVariance
     ? leaders(varianceRows, "max")
-    : bestRankingColumn ? leaders(validNumericRows(data, bestRankingColumn), "min") : [];
+    : bestRankingColumn ? leaders(validRankingRows(data, bestRankingColumn), "min") : [];
   const worst = useVariance
     ? leaders(varianceRows, "min")
-    : worstRankingColumn ? leaders(validNumericRows(data, worstRankingColumn), "min") : [];
+    : worstRankingColumn ? leaders(validRankingRows(data, worstRankingColumn), "min") : [];
 
   if (!best.length && !worst.length) {
     return {
@@ -542,7 +551,7 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
   const rankingColumns = columns.filter((column) => {
     const normalized = columnKey(column);
     const isAmbiguousPerformance = hasWorstRanking && normalized.includes("ranking_desempenho");
-    return !isAmbiguousPerformance && isRankingColumn(column) && validNumericRows(data, column).length > 0;
+    return !isAmbiguousPerformance && isRankingColumn(column) && validRankingRows(data, column).length > 0;
   });
 
   if (!rankingColumns.length) {
@@ -556,7 +565,7 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
   );
   const dimensionColumn = bestDimensionColumn(dimensionColumns);
   const highlights = rankingColumns.map((rankingColumn) => {
-    const numericRows = validNumericRows(data, rankingColumn);
+    const numericRows = validRankingRows(data, rankingColumn);
     // Avoid spreading an unbounded manual result into function arguments.
     const bestRank = numericRows.reduce((best, item) => Math.min(best, item.value), Infinity);
     const leaders = numericRows.filter((item) => item.value === bestRank);
