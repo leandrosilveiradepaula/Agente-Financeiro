@@ -114,6 +114,27 @@ describe("ExecutiveReportActions", () => {
     expect(anchor?.download).toMatch(/^agente-sql-ducklake-relatorio-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-d12eaaf4\.md$/);
   });
 
+  it("cleans up a failed Markdown download and permits a retry", () => {
+    renderActions(null);
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(() => {
+      throw new Error("Download indisponível");
+    });
+
+    clickButton("Baixar Markdown");
+
+    expect(container?.textContent).toContain("Não foi possível baixar o relatório em Markdown.");
+    expect(document.querySelector('a[href="blob:markdown"]')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:markdown");
+
+    clickButton("Baixar Markdown");
+
+    expect(container?.textContent).not.toContain("Não foi possível baixar o relatório em Markdown.");
+    expect(container?.textContent).toContain("Baixado");
+    expect(document.querySelector('a[href="blob:markdown"]')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
   it("downloads fallback markdown when backendMarkdown is absent", () => {
     renderActions(null);
 
