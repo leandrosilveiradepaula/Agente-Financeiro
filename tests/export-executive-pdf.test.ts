@@ -189,6 +189,27 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("preserves invalid fractional ranking values instead of rounding them into positions", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["ranking_geral"],
+      data: [
+        { ranking_geral: 0.6 },
+        { ranking_geral: 1.234 },
+        { ranking_geral: "0,60" },
+        { ranking_geral: 1 },
+        { ranking_geral: "2" }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["0.6"], ["1.234"], ["0,60"], ["1"], ["2"]
+    ]);
+  });
+
   it("does not turn explicit percentages in monetary columns into currency", () => {
     exportExecutivePdf({
       question: "Pergunta",
