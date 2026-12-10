@@ -87,6 +87,32 @@ describe("ResultTable", () => {
     }
   );
 
+  it.each(["Exportar CSV", "Exportar linhas visíveis (CSV)"])(
+    "cleans up a failed %s download and allows retrying",
+    (label) => {
+      const view = render(<ResultTable columns={["nome"]} data={[{ nome: "A" }]} />);
+      const button = Array.from(view.querySelectorAll("button")).find(
+        (item) => item.textContent?.trim() === label
+      )!;
+      vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(() => {
+        throw new Error("Download indisponível");
+      });
+
+      act(() => button.click());
+
+      expect(view.textContent).toContain("Não foi possível exportar o CSV.");
+      expect(document.querySelector('a[href="blob:csv"]')).toBeNull();
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:csv");
+
+      act(() => button.click());
+
+      expect(view.textContent).not.toContain("Não foi possível exportar o CSV.");
+      expect(document.querySelector('a[href="blob:csv"]')).toBeNull();
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it("renders all result rows and exports the complete dataset to CSV", async () => {
     const view = render(
       <ResultTable
