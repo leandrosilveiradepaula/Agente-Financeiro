@@ -67,6 +67,24 @@ describe("report row normalization", () => {
     expect(normalizeReportRow({ variancia_perc: "-12,50%" }).variancia_perc).toBe(-12.5);
   });
 
+  it.each(["R$ 100%", "-R$ 100,00%", "(R$ 1e3%)", "R$ - 100 %"])(
+    "rejects contradictory currency and percentage units in %s",
+    (value) => {
+      expect(parseReportNumber(value)).toBeNull();
+      expect(normalizeReportRow({ realizado_rs: value, orcado_rs: 50 })).toEqual({
+        realizado_rs: value,
+        orcado_rs: 50
+      });
+    }
+  );
+
+  it("still parses amounts and percentages with a single unit", () => {
+    expect(parseReportNumber("R$ 100,00")).toBe(100);
+    expect(parseReportNumber("(100%)")).toBe(-100);
+    expect(parseReportNumber("R$ 1e3")).toBe(1000);
+    expect(parseReportNumber("1e3%")).toBe(1000);
+  });
+
   it.each(["10 20", "100 200,30 40", "100\n200", "100, 25"])(
     "preserves malformed spacing in %j without deriving variance",
     (value) => {

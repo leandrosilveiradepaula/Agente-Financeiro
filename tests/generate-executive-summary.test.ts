@@ -307,6 +307,21 @@ describe("generateExecutiveSummary", () => {
     expect(text).toContain("4.03.01.01.01");
   });
 
+  it("does not use a variance with contradictory currency and percent units", () => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [
+        { grupo_dre: "Inválido", realizado_rs: 100, orcado_rs: 50, variancia_rs: "R$ 500%" },
+        { grupo_dre: "Válido", realizado_rs: 60, orcado_rs: 50, variancia_rs: 10, variancia_perc: "R$ 20%" }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("Válido");
+    expect(summary.paragraphs[0]).not.toContain("Inválido");
+    expect(summary.paragraphs[0]).not.toContain("equivalente a");
+    expect(summary.highlights.join(" ")).not.toContain("Inválido");
+  });
+
   it("selects an explicit zero variance instead of missing or invalid values", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
