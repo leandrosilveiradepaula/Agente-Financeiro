@@ -114,7 +114,12 @@ function text(row: ResultRow | undefined, column?: string, fallback = "não info
 }
 
 function optionalNumberValue(row: ResultRow | undefined, column?: string): number | null {
-  return parseReportNumber(value(row, column));
+  const rawValue = value(row, column);
+  // A percentage in a monetary column cannot be compared as a currency amount.
+  if (column && columnKey(column).endsWith("_rs") && hasExplicitReportPercent(rawValue)) {
+    return null;
+  }
+  return parseReportNumber(rawValue);
 }
 
 function numberValue(row: ResultRow | undefined, column?: string): number {
