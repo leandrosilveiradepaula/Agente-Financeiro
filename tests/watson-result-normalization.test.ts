@@ -79,6 +79,36 @@ describe("normalizeWatsonResult", () => {
     expect(result.execution_time_ms).toBe(0);
   });
 
+  it.each([-1, "-2", 1.5, "2.5", Number.MAX_SAFE_INTEGER + 1])(
+    "skips invalid row count %j in favor of the next valid alias",
+    (invalidCount) => {
+      const rows = [{ marca: "A" }];
+      const result = normalizeWatsonResult({
+        row_count: invalidCount,
+        rowCount: invalidCount,
+        result: { row_count: invalidCount, rowCount: "33", rows, truncated: true }
+      });
+
+      expect(result.row_count).toBe(33);
+      expect(result.data).toEqual(rows);
+      expect(result.truncated).toBe(true);
+    }
+  );
+
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+    "falls back to the number of retained rows when all row counts are invalid (%j)",
+    (invalidCount) => {
+      const result = normalizeWatsonResult({
+        row_count: invalidCount,
+        rowCount: invalidCount,
+        result: { row_count: invalidCount, rowCount: invalidCount },
+        rows: [{ marca: "A" }, { marca: "B" }]
+      });
+
+      expect(result.row_count).toBe(2);
+    }
+  );
+
   it("skips non-array row fields and uses valid nested rows", () => {
     const rows = [{ marca: "A", valor: 10 }];
     const result = normalizeWatsonResult({
