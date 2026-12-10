@@ -6,6 +6,43 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("does not treat currency or percentages as generic ranking positions", () => {
+    const columns = ["entidade", "ranking_receita"];
+    const data = [
+      { entidade: "Moeda", ranking_receita: "R$ 1,00" },
+      { entidade: "Percentual", ranking_receita: "1%" },
+      { entidade: "Alfa", ranking_receita: "2" },
+      { entidade: "Beta", ranking_receita: 2 },
+      { entidade: "Gama", ranking_receita: 3 }
+    ];
+    const original = JSON.stringify(data);
+
+    expect(generateExecutiveSummary({ columns, data }).highlights).toEqual([
+      "ranking_receita: liderança na posição 2 para Alfa, Beta."
+    ]);
+    expect(JSON.stringify(data)).toBe(original);
+
+    const noPositions = generateExecutiveSummary({ columns, data: data.slice(0, 2) });
+    expect(noPositions.highlights.join(" ")).not.toContain("liderança na posição");
+  });
+
+  it("excludes values with financial units independently from cost center rankings", () => {
+    const columns = ["centro_custo", "ranking_melhores", "ranking_menores"];
+    const data = [
+      { centro_custo: "Moeda", ranking_melhores: "R$ 1,00", ranking_menores: "1%" },
+      { centro_custo: "Alfa", ranking_melhores: "2", ranking_menores: "R$ 1,00" },
+      { centro_custo: "Beta", ranking_melhores: 3, ranking_menores: 2 }
+    ];
+
+    expect(generateExecutiveSummary({ columns, data }).highlights).toEqual([
+      "Melhor centro de custo: Alfa.",
+      "Pior centro de custo: Beta."
+    ]);
+    const unavailable = generateExecutiveSummary({ columns, data: data.slice(0, 1) });
+    expect(unavailable.highlights).toEqual([]);
+    expect(unavailable.paragraphs).toContain("Não há valores numéricos disponíveis para comparar os centros de custo.");
+  });
+
   it("compares sector percentages in the same unit and excludes unavailable values", () => {
     const summary = generateExecutiveSummary({
       columns: ["marca", "setor", "perc_representatividade"],
