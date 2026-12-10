@@ -39,6 +39,28 @@ afterEach(() => {
 });
 
 describe("ResultTable", () => {
+  it("uses the local calendar date in both CSV filenames at a UTC date boundary", () => {
+    const view = render(<ResultTable columns={["nome"]} data={[{ nome: "A" }]} />);
+    vi.spyOn(Date.prototype, "getFullYear").mockReturnValue(2024);
+    vi.spyOn(Date.prototype, "getMonth").mockReturnValue(11);
+    vi.spyOn(Date.prototype, "getDate").mockReturnValue(31);
+    vi.spyOn(Date.prototype, "toISOString").mockReturnValue("2025-01-01T01:30:00.000Z");
+
+    const filenames: string[] = [];
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(function (this: HTMLAnchorElement) {
+      filenames.push(this.download);
+    });
+    for (const label of ["Exportar CSV", "Exportar linhas visíveis (CSV)"]) {
+      const button = Array.from(view.querySelectorAll("button")).find((item) => item.textContent?.trim() === label)!;
+      act(() => button.click());
+    }
+
+    expect(filenames).toEqual([
+      "resultado-watson-2024-12-31.csv",
+      "resultado-watson-visivel-2024-12-31.csv"
+    ]);
+  });
+
   it.each(["1.234,56", "1234.56", "Sim", "true"])(
     "finds the matching row when filtering by %s",
     (filter) => {

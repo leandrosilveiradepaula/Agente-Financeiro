@@ -3,6 +3,7 @@
 import { Download, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatCellValue, isNumericDisplayColumn } from "@/lib/number-formatting";
+import { csvFilename } from "@/lib/csv-filename";
 import type { ResultRow } from "@/lib/types";
 
 type ResultTableProps = {
@@ -69,7 +70,7 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `${visibleOnly ? "resultado-watson-visivel" : "resultado-watson"}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = csvFilename(new Date(), visibleOnly);
   document.body.appendChild(link);
   link.click();
   link.remove();
