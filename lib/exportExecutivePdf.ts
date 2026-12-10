@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { InterfaceSettings } from "@/lib/interface-settings";
-import { formatBRL, formatNumber, formatPercent, isPercentageDisplayColumn } from "@/lib/number-formatting";
+import { formatBRL, formatNumber, formatPercent, isPercentageDisplayColumn, isRankingDisplayColumn } from "@/lib/number-formatting";
 import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import { prioritizePresentationColumns } from "@/lib/report-column-priority";
 import { AGENT_VERSION, type ExecutiveSummaryResult, type ResultRow } from "@/lib/types";
@@ -97,7 +97,7 @@ function formatPdfTableValue(column: string, value: unknown): string {
 
   const numericValue = parseNumericValue(value);
 
-  if (normalizedColumn.startsWith("ranking_") || normalizedColumn.includes("ranking")) {
+  if (isRankingDisplayColumn(normalizedColumn)) {
     // Invalid positions and values with financial units must remain as supplied,
     // rather than being rounded into a different ranking.
     return numericValue === null || !Number.isSafeInteger(numericValue) || numericValue <= 0 ||
