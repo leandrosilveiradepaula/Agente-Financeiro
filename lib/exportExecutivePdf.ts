@@ -189,20 +189,32 @@ function drawCard(doc: jsPDF, text: string, y: number, variant: "highlight" | "w
   const x = theme.margin;
   const width = contentWidth(doc);
   const innerWidth = width - 10;
-  const lines = doc.splitTextToSize(text, innerWidth);
-  const cardHeight = Math.max(16, lines.length * 5 + 9);
-
-  y = ensureSpace(doc, y, cardHeight + 4);
-  doc.setFillColor(...(variant === "warning" ? theme.warning : theme.soft));
-  doc.setDrawColor(...(variant === "warning" ? theme.warningBorder : theme.border));
-  doc.setLineWidth(0.25);
-  doc.roundedRect(x, y, width, cardHeight, 2, 2, "FD");
-  doc.setTextColor(...theme.ink);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
-  doc.text(lines, x + 5, y + 7);
+  const lines = doc.splitTextToSize(text, innerWidth) as string[];
+  const cardHeight = Math.max(16, lines.length * 5 + 9);
+  const availableOnNewPage = pageSize(doc).height - 20 - 22;
 
-  return y + cardHeight + 4;
+  // Keep ordinary cards together; split cards that cannot fit on a fresh page.
+  y = ensureSpace(doc, y, cardHeight + 4 <= availableOnNewPage ? cardHeight + 4 : 20);
+  let offset = 0;
+  do {
+    y = ensureSpace(doc, y, 20);
+    const lineCount = Math.max(1, Math.floor((pageSize(doc).height - 20 - y - 9 - 4) / 5));
+    const chunk = lines.slice(offset, offset + lineCount);
+    const chunkHeight = Math.max(16, chunk.length * 5 + 9);
+
+    doc.setFillColor(...(variant === "warning" ? theme.warning : theme.soft));
+    doc.setDrawColor(...(variant === "warning" ? theme.warningBorder : theme.border));
+    doc.setLineWidth(0.25);
+    doc.roundedRect(x, y, width, chunkHeight, 2, 2, "FD");
+    doc.setTextColor(...theme.ink);
+    doc.text(chunk, x + 5, y + 7);
+    y += chunkHeight + 4;
+    offset += chunk.length;
+  } while (offset < lines.length);
+
+  return y;
 }
 
 function drawHeader(doc: jsPDF, now: Date, metadata: ExecutiveReportMetadata, rowCount: number) {
