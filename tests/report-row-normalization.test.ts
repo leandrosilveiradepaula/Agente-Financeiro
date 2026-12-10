@@ -23,6 +23,17 @@ describe("report row normalization", () => {
     expect(parseReportNumber("1e309")).toBeNull();
   });
 
+  it("parses scientific notation with currency and percentage affixes", () => {
+    expect(parseReportNumber("R$ 1e3")).toBe(1000);
+    expect(parseReportNumber("R$ - 2.5E+3")).toBe(-2500);
+    expect(parseReportNumber("(R$ 2.5e3)")).toBe(-2500);
+    expect(parseReportNumber("5e-1%")).toBe(0.5);
+    expect(parseReportNumber("(5e-1%)")).toBe(-0.5);
+    expect(parseReportNumber("1e309%")).toBeNull();
+    expect(parseReportNumber("1e-3% ajuste")).toBeNull();
+    expect(parseReportNumber("(--1e3%)")).toBeNull();
+  });
+
   it.each(["100-200", "100+200", "--100", "(100", "100)"])(
     "rejects misplaced signs or parentheses in %s",
     (value) => {
@@ -96,6 +107,15 @@ describe("report row normalization", () => {
     expect(row.variancia_rs).toBe(5000);
     expect(row.variancia_perc).toBe(25);
     expect(row.tipo_variacao).toBe("Impacto positivo versus orçamento");
+  });
+
+  it("calculates report variance from scientific currency values", () => {
+    const row = normalizeReportRow({ realizado_rs: "R$ 2e3", orcado_rs: "R$ 1e3" });
+
+    expect(row.realizado_rs).toBe(2000);
+    expect(row.orcado_rs).toBe(1000);
+    expect(row.variancia_rs).toBe(1000);
+    expect(row.variancia_perc).toBe(100);
   });
 
   it.each(["1..200", "1.2.300", "12.34,56", "1..234,56"])(
