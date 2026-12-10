@@ -86,6 +86,22 @@ describe("query history helpers", () => {
     expect(readQueryHistory()).toEqual([]);
   });
 
+  it("ignores entries with malformed query IDs without hiding valid history", () => {
+    const valid = makeItem({ id: "valid", query_id: "query-1" });
+    const withoutQueryId = makeItem({ id: "without-query-id" });
+    window.localStorage.setItem(
+      `ducklake:query-history:${userId}`,
+      JSON.stringify([
+        { ...valid, id: "object", query_id: { id: "query-1" } },
+        valid,
+        { ...valid, id: "array", query_id: ["query-1"] },
+        withoutQueryId
+      ])
+    );
+
+    expect(readQueryHistory(userId)).toEqual([valid, withoutQueryId]);
+  });
+
   it("ignores legacy global history even when it is valid", () => {
     const item = makeItem();
     window.localStorage.setItem("ducklake-sql-agent-history", JSON.stringify([item]));
