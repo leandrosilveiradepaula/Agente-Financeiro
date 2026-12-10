@@ -211,6 +211,29 @@ describe("manual Watson execution", () => {
     expect(result.error).toBe("As colunas informadas não incluem todos os campos dos dados. Corrija o JSON antes de carregar.");
   });
 
+  it.each([
+    { columns: ["marca", "valor", "valor"], rows: [{ marca: "A", valor: 100 }] },
+    { result: { columns: ["valor", "valor"], data: [{ valor: 0 }] } },
+    { columns: ["valor", "valor"], data: [], row_count: 0 }
+  ])("rejects duplicate declared columns rather than displaying repeated values: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("As colunas informadas contêm nomes duplicados. Corrija o JSON antes de carregar.");
+  });
+
+  it("validates the selected column list without inspecting unused fallback columns", () => {
+    const rows = [{ valor: 1, VALOR: 2 }];
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["valor", "VALOR"], rows,
+      result: { columns: ["valor", "valor"] }
+    }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.columns).toEqual(["valor", "VALOR"]);
+    expect(result.response?.data).toEqual(rows);
+  });
+
   it("accepts sparse rows and unused declared columns without changing their order", () => {
     const rows = [{ marca: "A", valor: 0 }, { marca: "B" }];
     const result = resolveManualWatsonExecution(JSON.stringify({

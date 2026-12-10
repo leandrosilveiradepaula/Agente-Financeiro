@@ -115,6 +115,14 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
   // The table and CSV use the declared columns, not the keys in each row.
   // Reject an incomplete schema rather than silently hiding financial data.
   const columns = new Set(normalized.columns);
+  // Object rows cannot distinguish values for repeated column names. Accepting
+  // them would display and export the same value multiple times as separate fields.
+  if (columns.size !== normalized.columns.length) {
+    return {
+      ...initialState,
+      error: "As colunas informadas contêm nomes duplicados. Corrija o JSON antes de carregar."
+    };
+  }
   if (normalized.data.some((row) => Object.keys(row).some((key) => !columns.has(key)))) {
     return {
       ...initialState,
