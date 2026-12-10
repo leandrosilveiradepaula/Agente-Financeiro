@@ -1,11 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { generateExecutiveSummary } from "@/lib/generateExecutiveSummary";
+import { resolveManualWatsonExecution } from "@/lib/agent-interface-state";
 
 function normalizeText(value: string) {
   return value.replace(/\u00a0/g, " ");
 }
 
 describe("generateExecutiveSummary", () => {
+  it("does not substitute a different case-sensitive column for missing or null variance values", () => {
+    const columns = ["centro_custo", "variancia_rs", "VARIANCIA_RS"];
+    const data = [
+      { centro_custo: "Ausente", variancia_rs: -500 },
+      { centro_custo: "Nulo", variancia_rs: -300, VARIANCIA_RS: null },
+      { centro_custo: "Válido", VARIANCIA_RS: 10 }
+    ];
+    const result = resolveManualWatsonExecution(JSON.stringify({ columns, data }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual(data);
+    const summary = generateExecutiveSummary({ columns: result.response!.columns, data: result.response!.data });
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "Melhor centro de custo: Válido, com variação de R$ 10,00.",
+      "Pior centro de custo: Válido, com variação de R$ 10,00."
+    ]);
+  });
+
+  it("reads uppercase result columns when the exact keys are present", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["CENTRO_CUSTO", "VARIANCIA_RS"],
+      data: [
+        { CENTRO_CUSTO: "Alfa", VARIANCIA_RS: -5 },
+        { CENTRO_CUSTO: "Beta", VARIANCIA_RS: 10 }
+      ]
+    });
+
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "Melhor centro de custo: Beta, com variação de R$ 10,00.",
+      "Pior centro de custo: Alfa, com variação de -R$ 5,00."
+    ]);
+  });
+
   it("ignores nonpositive, fractional and unsafe ranking positions in generic rankings", () => {
     const columns = ["entidade", "ranking_receita"];
     const data = [
