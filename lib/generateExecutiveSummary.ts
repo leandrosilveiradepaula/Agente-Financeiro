@@ -438,8 +438,16 @@ function opexByBrandSectorSummary(input: ExecutiveSummaryInput): ExecutiveSummar
   const brands = Array.from(new Set(data.map((row) => text(row, brandColumn, "")).filter(Boolean)));
   const topByBrand = brands.map((brand) => {
     const rows = data.filter((row) => text(row, brandColumn, "") === brand);
-    return byNumber(rows, percentColumn, "desc")[0] ?? rows[0];
-  });
+    return validNumericRows(rows, percentColumn)
+      .map((item) => ({
+        ...item,
+        percent: toPercentagePoints(
+          item.value,
+          hasExplicitReportPercent(value(item.row, percentColumn)) ? "percent" : "auto"
+        )
+      }))
+      .sort((a, b) => b.percent - a.percent)[0]?.row;
+  }).filter((row): row is ResultRow => Boolean(row));
 
   return {
     title: SUMMARY_TITLE,
@@ -447,11 +455,14 @@ function opexByBrandSectorSummary(input: ExecutiveSummaryInput): ExecutiveSummar
       "A análise mostra o peso de cada setor no OPEX de sua respectiva marca.",
       "Maior representatividade significa maior concentração do gasto de OPEX dentro da marca."
     ],
-    highlights: [
-      `Principais setores por marca: ${topByBrand
-        .map((row) => `${text(row, brandColumn)}: ${text(row, sectorColumn)}`)
-        .join("; ")}.`
-    ]
+    highlights: topByBrand.length
+      ? [`Principais setores por marca: ${topByBrand
+          .map((row) => `${text(row, brandColumn)}: ${text(row, sectorColumn)}`)
+          .join("; ")}.`]
+      : [],
+    ...(topByBrand.length < brands.length
+      ? { warnings: ["Não há percentuais numéricos disponíveis para comparar os setores de algumas marcas."] }
+      : {})
   };
 }
 
