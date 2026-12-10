@@ -135,6 +135,31 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("preserves explicit currency amounts in percentage columns", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["variancia_perc"],
+      data: [
+        { variancia_perc: "R$ 50,00" },
+        { variancia_perc: "-R$ 0,50" },
+        { variancia_perc: "(R$ 1.234,56)" },
+        { variancia_perc: "0,50%" },
+        { variancia_perc: 0.5 }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["R$ 50,00"],
+      ["-R$ 0,50"],
+      ["(R$ 1.234,56)"],
+      ["0,50%"],
+      ["50,00%"]
+    ]);
+  });
+
   it("does not turn explicit percentages in monetary columns into currency", () => {
     exportExecutivePdf({
       question: "Pergunta",
