@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { exportExecutivePdf } from "@/lib/exportExecutivePdf";
+import { formatCellValue } from "@/lib/number-formatting";
 
 const mocks = vi.hoisted(() => ({
   autoTable: vi.fn(),
@@ -258,6 +259,27 @@ describe("exportExecutivePdf", () => {
       ["indisponível", "0"]
     ]);
   });
+
+  it.each(["margemPerc", "percMargem", "PERC"])(
+    "formats percentage column %s consistently with the result table",
+    (column) => {
+      const values = [0.5, -0.25, 12.5, 0];
+      exportExecutivePdf({
+        question: "Pergunta",
+        sql: "",
+        columns: [column],
+        data: [...values.map((value) => ({ [column]: value })), { [column]: "0,50%" }, { [column]: "R$ 50,00" }],
+        metadata: {},
+        executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+      });
+
+      expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+        ...values.map((value) => [formatCellValue(column, value)]),
+        ["0,50%"],
+        ["R$ 50,00"]
+      ]);
+    }
+  );
 
   it("formats the percentual_variacao alias as percentages in the PDF table", () => {
     exportExecutivePdf({
