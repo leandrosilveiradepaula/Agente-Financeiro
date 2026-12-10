@@ -474,6 +474,25 @@ describe("generateExecutiveSummary", () => {
     expect(summary.paragraphs[1]).toContain("A, com 20,00%");
   });
 
+  it.each(["rol", "rol_rs"])("excludes percentages from the monetary %s brand leader", (rolColumn) => {
+    const columns = ["marca", rolColumn, "resultado_liquido_rs", "resultado_perc_rol"];
+    const data = [
+      { marca: "Percentual", [rolColumn]: "900%", resultado_liquido_rs: 500, resultado_perc_rol: "20%" },
+      { marca: "Alfa", [rolColumn]: "R$ 100,00", resultado_liquido_rs: 10, resultado_perc_rol: "10%" },
+      { marca: "Beta", [rolColumn]: 100, resultado_liquido_rs: 5, resultado_perc_rol: "5%" }
+    ];
+    const original = JSON.stringify(data);
+    const summary = generateExecutiveSummary({ columns, data });
+
+    expect(normalizeText(summary.highlights.join(" "))).toContain("Maior ROL: Alfa, Beta (empate), com R$ 100,00.");
+    expect(summary.paragraphs[0]).toContain("Percentual");
+    expect(JSON.stringify(data)).toBe(original);
+
+    const unavailable = generateExecutiveSummary({ columns, data: data.slice(0, 1) });
+    expect(unavailable.highlights.join(" ")).not.toContain("Maior ROL:");
+    expect(unavailable.paragraphs[0]).toContain("Percentual");
+  });
+
   it("does not use a variance with contradictory currency and percent units", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,

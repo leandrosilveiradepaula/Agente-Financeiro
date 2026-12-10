@@ -385,7 +385,11 @@ function brandResultSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResul
       hasExplicitReportPercent(value(item.row, resultPercentColumn)) ? "percent" : "auto"
     )
   })));
-  const bestByRol = leaders(validNumericRows(data, rolColumn));
+  // Both `rol` and `rol_rs` represent monetary revenue here. The generic
+  // numeric reader only rejects percentages for names ending in `_rs`.
+  const bestByRol = leaders(validNumericRows(data, rolColumn).filter(
+    (item) => !hasExplicitReportPercent(value(item.row, rolColumn))
+  ));
 
   function leaderText(items: Array<{ row: ResultRow; value: number }>, format: (value: number) => string) {
     if (!items.length) return null;
