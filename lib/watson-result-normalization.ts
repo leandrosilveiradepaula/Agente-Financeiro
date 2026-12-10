@@ -60,7 +60,7 @@ function normalizeStringArray(value: unknown): string[] {
 
 function readColumns(value: unknown): string[] {
   return Array.isArray(value)
-    ? value.filter((column): column is string => typeof column === "string")
+    ? value.filter((column): column is string => typeof column === "string" && column.trim().length > 0)
     : [];
 }
 

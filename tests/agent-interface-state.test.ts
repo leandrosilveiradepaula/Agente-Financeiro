@@ -76,6 +76,18 @@ describe("manual Watson execution", () => {
     expect(result.message).toContain("Colunas inferidas");
   });
 
+  it("shows inferred columns when manual input provides only blank column names", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["", "  "],
+      rows: [{ marca: "A", valor: 25 }]
+    }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.columns).toEqual(["marca", "valor"]);
+    expect(result.response?.data).toEqual([{ marca: "A", valor: 25 }]);
+    expect(result.message).toContain("Colunas inferidas");
+  });
+
   it.each([
     ["not json", "JSON inválido. Verifique o conteúdo colado."],
     ["null", "Nenhum dado encontrado no retorno."],
