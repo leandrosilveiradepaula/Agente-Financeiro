@@ -476,6 +476,20 @@ describe("generateExecutiveSummary", () => {
     expect(text).toContain("4.03.01.01.01");
   });
 
+  it("compares accounting currency with the symbol outside parentheses as a negative variance", () => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [
+        { grupo_dre: "Custos", realizado_rs: 50, orcado_rs: 150, variancia_rs: "R$ (100,00)" },
+        { grupo_dre: "Receita", realizado_rs: 70, orcado_rs: 50, variancia_rs: "R$ 20,00" }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("Custos");
+    expect(normalizeText(summary.paragraphs[0])).toContain("-R$ 100,00");
+    expect(normalizeText(summary.highlights.join(" "))).toContain("Maior variação negativa: Custos, com -R$ 100,00");
+  });
+
   it("does not treat percentage values as monetary variances", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,

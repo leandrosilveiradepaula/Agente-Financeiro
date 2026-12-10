@@ -86,6 +86,9 @@ export function parseReportNumber(value: unknown): number | null {
   }
 
   let normalized = trimmed.replace(/^R\$[ \t\u00a0\u202f]*([+-])/i, "$1R$");
+  // Accounting amounts can place the currency symbol outside the parentheses.
+  // Canonicalize them so the same sign and unit validation applies to both forms.
+  normalized = normalized.replace(/^R\$[ \t\u00a0\u202f]*\((.*)\)$/i, "(R$ $1)");
   const parenthesized = /^\(.*\)$/.test(normalized);
   const negative = parenthesized || normalized.startsWith("-");
   if (parenthesized) {

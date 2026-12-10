@@ -17,6 +17,15 @@ describe("report row normalization", () => {
     expect(parseReportNumber(null)).toBeNull();
   });
 
+  it("parses accounting currency with the symbol outside the parentheses", () => {
+    expect(parseReportNumber("R$ (1.234,56)")).toBe(-1234.56);
+    expect(parseReportNumber("R$\u00a0(2e3)")).toBe(-2000);
+    expect(parseReportNumber("(R$ 1.234,56)")).toBe(-1234.56);
+    expect(parseReportNumber("R$ (-100)")).toBeNull();
+    expect(parseReportNumber("R$ (100%)")).toBeNull();
+    expect(parseReportNumber("R$ (100) ajuste")).toBeNull();
+  });
+
   it("parses scientific notation with signed exponents and rejects overflow", () => {
     expect(parseReportNumber("1e-3")).toBe(0.001);
     expect(parseReportNumber(" -2.5E+4 ")).toBe(-25000);
