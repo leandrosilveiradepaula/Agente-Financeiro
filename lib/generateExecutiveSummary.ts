@@ -201,15 +201,14 @@ function splitVarianceRows(data: ResultRow[], varianceColumn: string) {
     varianceColumn,
     "desc"
   );
-  const zeroRows = data.filter((row) => numberValue(row, varianceColumn) === 0);
+  const zeroRows = data.filter((row) => optionalNumberValue(row, varianceColumn) === 0);
 
   return { negativeRows, positiveRows, zeroRows };
 }
 
 function mainVarianceRow(data: ResultRow[], varianceColumn: string) {
-  return [...data].sort(
-    (a, b) => Math.abs(numberValue(b, varianceColumn)) - Math.abs(numberValue(a, varianceColumn))
-  )[0];
+  return validNumericRows(data, varianceColumn)
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0]?.row;
 }
 
 function varianceSignText(row: ResultRow | undefined, varianceColumn: string) {
@@ -277,6 +276,14 @@ function budgetVarianceSummary(input: ExecutiveSummaryInput): ExecutiveSummaryRe
   }
 
   const main = mainVarianceRow(data, varianceColumn);
+  if (!main) {
+    return {
+      title: SUMMARY_TITLE,
+      paragraphs: ["Não há variações numéricas disponíveis para comparar o orçamento."],
+      highlights: []
+    };
+  }
+
   const mainLabel = rowLabel(main, columns);
   const rawVariancePercent = value(main, variancePercentColumn);
   const parsedVariancePercent = parseReportNumber(rawVariancePercent);

@@ -244,6 +244,35 @@ describe("generateExecutiveSummary", () => {
     expect(text).toContain("4.03.01.01.01");
   });
 
+  it("selects an explicit zero variance instead of missing or invalid values", () => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [
+        { grupo_dre: "Ausente", realizado_rs: 10, orcado_rs: 10, variancia_rs: null, variancia_perc: 75 },
+        { grupo_dre: "Inválido", realizado_rs: 10, orcado_rs: 10, variancia_rs: "indisponível" },
+        { grupo_dre: "Válido", realizado_rs: 10, orcado_rs: 10, variancia_rs: 0, variancia_perc: 0 }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("Válido");
+    expect(summary.paragraphs[0]).not.toContain("Ausente");
+    expect(summary.paragraphs[0]).toContain("0,00%");
+    expect(summary.highlights).toEqual([]);
+  });
+
+  it("does not invent a zero variance when all budget variances are unavailable", () => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [
+        { grupo_dre: "Ausente", realizado_rs: 10, orcado_rs: 5, variancia_rs: null },
+        { grupo_dre: "Inválido", realizado_rs: 20, orcado_rs: 10, variancia_rs: "indisponível" }
+      ]
+    });
+
+    expect(summary.paragraphs).toEqual(["Não há variações numéricas disponíveis para comparar o orçamento."]);
+    expect(summary.highlights).toEqual([]);
+  });
+
   it("does not create a positive highlight when all variances are negative", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
