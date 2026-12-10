@@ -533,15 +533,24 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
 
   // Ranking columns can also contain category keywords (e.g. ranking_categoria),
   // but their numeric positions are not labels for the leaders.
-  const dimensionColumn = bestDimensionColumn(columns.filter(
+  const dimensionColumns = columns.filter(
     (column) => !isRankingColumn(column) || validNumericRows(data, column).length === 0
-  ));
+  );
+  const dimensionColumn = bestDimensionColumn(dimensionColumns);
   const highlights = rankingColumns.map((rankingColumn) => {
     const numericRows = validNumericRows(data, rankingColumn);
     // Avoid spreading an unbounded manual result into function arguments.
     const bestRank = numericRows.reduce((best, item) => Math.min(best, item.value), Infinity);
     const leaders = numericRows.filter((item) => item.value === bestRank);
-    const labels = leaders.map((item) => text(item.row, dimensionColumn, `linha ${item.index + 1}`));
+    const labels = leaders.map((item) => {
+      const preferred = text(item.row, dimensionColumn, "");
+      if (preferred) return preferred;
+
+      const fallbackColumn = bestDimensionColumn(
+        dimensionColumns.filter((column) => text(item.row, column, "") !== "")
+      );
+      return text(item.row, fallbackColumn, `linha ${item.index + 1}`);
+    });
     const metricColumn = relatedMetricColumn(rankingColumn, columns, data);
     const leaderMetric = leaders.length === 1 ? optionalNumberValue(leaders[0].row, metricColumn) : null;
     const metricText =
