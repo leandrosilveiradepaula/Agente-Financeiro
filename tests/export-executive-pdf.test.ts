@@ -70,6 +70,31 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("formats the percentual_variacao alias as percentages in the PDF table", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["percentual_variacao"],
+      data: [
+        { percentual_variacao: 0.5 },
+        { percentual_variacao: 12.5 },
+        { percentual_variacao: "0,50%" },
+        { percentual_variacao: null },
+        { percentual_variacao: "indisponível" }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["50,00%"],
+      ["12,50%"],
+      ["0,50%"],
+      [""],
+      ["indisponível"]
+    ]);
+  });
+
   it("uses the real loaded row count in the header while visually limiting the table", () => {
     exportExecutivePdf({
       question: "Pergunta",
