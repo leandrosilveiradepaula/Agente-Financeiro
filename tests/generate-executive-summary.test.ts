@@ -6,6 +6,54 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("compares sector percentages in the same unit and excludes unavailable values", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Vendas", perc_representatividade: "20%" },
+        { marca: "A", setor: "Logística", perc_representatividade: 0.5 },
+        { marca: "B", setor: "Sem dados", perc_representatividade: null },
+        { marca: "B", setor: "Administrativo", perc_representatividade: -0.1 },
+        { marca: "C", setor: "Inválido", perc_representatividade: "indisponível" },
+        { marca: "D", setor: "Zero", perc_representatividade: 0 },
+        { marca: "D", setor: "Negativo", perc_representatividade: "-1%" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "Principais setores por marca: A: Logística; B: Administrativo; D: Zero."
+    ]);
+    expect(summary.warnings).toEqual([
+      "Não há percentuais numéricos disponíveis para comparar os setores de algumas marcas."
+    ]);
+  });
+
+  it("does not invent sector leaders when no percentages are available", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Vendas", perc_representatividade: null },
+        { marca: "A", setor: "Logística", perc_representatividade: "" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([]);
+    expect(summary.warnings).toHaveLength(1);
+  });
+
+  it("retains input order for ties between equivalent percentage representations", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Primeiro", perc_representatividade: "50%" },
+        { marca: "A", setor: "Segundo", perc_representatividade: 0.5 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["Principais setores por marca: A: Primeiro."]);
+    expect(summary.warnings).toBeUndefined();
+  });
+
   const varianceColumns = [
     "grupo_dre",
     "realizado_rs",
