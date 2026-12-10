@@ -390,12 +390,14 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
 
   // Missing or invalid values must not compete as zero in the rankings.
   const varianceRows = varianceColumn ? validNumericRows(data, varianceColumn) : [];
-  const best = varianceColumn
+  // A present but empty variance column must not hide usable explicit rankings.
+  const useVariance = varianceRows.length > 0;
+  const best = useVariance
     ? [...varianceRows].sort((a, b) => b.value - a.value)[0]?.row
     : bestRankingColumn
       ? validNumericRows(data, bestRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
       : undefined;
-  const worst = varianceColumn
+  const worst = useVariance
     ? [...varianceRows].sort((a, b) => a.value - b.value)[0]?.row
     : worstRankingColumn
       ? validNumericRows(data, worstRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
@@ -409,8 +411,8 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
     };
   }
 
-  const bestValue = varianceColumn && best ? `, com variação de ${formatBRL(numberValue(best, varianceColumn))}` : "";
-  const worstValue = varianceColumn && worst ? `, com variação de ${formatBRL(numberValue(worst, varianceColumn))}` : "";
+  const bestValue = useVariance && varianceColumn && best ? `, com variação de ${formatBRL(numberValue(best, varianceColumn))}` : "";
+  const worstValue = useVariance && varianceColumn && worst ? `, com variação de ${formatBRL(numberValue(worst, varianceColumn))}` : "";
 
   return {
     title: SUMMARY_TITLE,
