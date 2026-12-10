@@ -157,6 +157,32 @@ describe("generateExecutiveSummary", () => {
     expect(summary.warnings).toBeUndefined();
   });
 
+  it("keeps the first sector when an explicit percentage ties a fractional value", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Primeiro", perc_representatividade: "7%" },
+        { marca: "A", setor: "Segundo", perc_representatividade: 0.07 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["Principais setores por marca: A: Primeiro."]);
+  });
+
+  it("reports equivalent decimal and explicit percentages as tied brand leaders", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Alfa", rol_rs: 100, resultado_liquido_rs: 10, resultado_perc_rol: 0.29 },
+        { marca: "Beta", rol_rs: 100, resultado_liquido_rs: 10, resultado_perc_rol: "29%" },
+        { marca: "Gama", rol_rs: 100, resultado_liquido_rs: 10, resultado_perc_rol: "28,99%" }
+      ]
+    });
+
+    expect(summary.paragraphs[1]).toBe("O melhor resultado sobre ROL é Alfa, Beta (empate), com 29,00%.");
+    expect(summary.highlights[1]).toBe("Melhor resultado sobre ROL: Alfa, Beta (empate), com 29,00%.");
+  });
+
   const varianceColumns = [
     "grupo_dre",
     "realizado_rs",
