@@ -4,6 +4,7 @@ import { Download, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { formatCellValue, isNumericDisplayColumn, isPercentageDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
 import { csvFilename } from "@/lib/csv-filename";
+import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import type { ResultRow } from "@/lib/types";
 
 type ResultTableProps = {
@@ -33,7 +34,9 @@ function isNegativeValue(value: ResultRow[string]) {
 }
 
 function isRankingOne(column: string, value: ResultRow[string]) {
-  return column.toLowerCase().includes("ranking") && Number(value) === 1;
+  return column.toLowerCase().includes("ranking") &&
+    !hasExplicitReportCurrency(value) && !hasExplicitReportPercent(value) &&
+    parseReportNumber(value) === 1;
 }
 
 function escapeCsvValue(value: string) {

@@ -132,6 +132,28 @@ describe("ResultTable", () => {
     expect(cells[2].querySelector("span")?.className).toContain("bg-emerald-50");
   });
 
+  it("highlights only valid first-place rankings without coercing other values", () => {
+    const view = render(
+      <ResultTable
+        columns={["ranking_geral"]}
+        data={[
+          { ranking_geral: 1 },
+          { ranking_geral: "1" },
+          { ranking_geral: "1,0" },
+          { ranking_geral: "1.000" },
+          { ranking_geral: true },
+          { ranking_geral: "0x1" },
+          { ranking_geral: "1%" },
+          { ranking_geral: "R$ 1" }
+        ]}
+      />
+    );
+
+    const cells = Array.from(view.querySelectorAll("tbody td"));
+    expect(cells.map((cell) => cell.querySelector("span")?.className.includes("bg-emerald-50")))
+      .toEqual([true, true, true, false, false, false, false, false]);
+  });
+
   it("renders all result rows and exports the complete dataset to CSV", async () => {
     const view = render(
       <ResultTable
