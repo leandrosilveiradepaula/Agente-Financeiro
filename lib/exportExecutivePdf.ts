@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { InterfaceSettings } from "@/lib/interface-settings";
-import { formatBRL, formatNumber, formatPercent } from "@/lib/number-formatting";
+import { formatBRL, formatNumber, formatPercent, isPercentageDisplayColumn } from "@/lib/number-formatting";
 import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import { prioritizePresentationColumns } from "@/lib/report-column-priority";
 import { AGENT_VERSION, type ExecutiveSummaryResult, type ResultRow } from "@/lib/types";
@@ -114,12 +114,7 @@ function formatPdfTableValue(column: string, value: unknown): string {
       : formatBRL(numericValue);
   }
 
-  if (
-    normalizedColumn.includes("_perc") ||
-    normalizedColumn.startsWith("perc_") ||
-    normalizedColumn.includes("percentual") ||
-    normalizedColumn.includes("%")
-  ) {
+  if (isPercentageDisplayColumn(normalizedColumn)) {
     // Currency amounts are not percentages, even if they can be parsed as numbers.
     return numericValue === null || hasExplicitReportCurrency(value)
       ? truncatePdfText(text)
