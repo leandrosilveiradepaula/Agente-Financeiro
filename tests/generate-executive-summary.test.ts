@@ -153,6 +153,51 @@ describe("generateExecutiveSummary", () => {
     expect(summary.highlights[1]).toContain(leader);
   });
 
+  it("ignores unavailable brand metrics when selecting leaders, without discarding zero", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Sem dados", rol_rs: null, resultado_liquido_rs: "indisponível", resultado_perc_rol: "" },
+        { marca: "Negativa", rol_rs: -10, resultado_liquido_rs: -20, resultado_perc_rol: "-2%" },
+        { marca: "Zero", rol_rs: 0, resultado_liquido_rs: null, resultado_perc_rol: 0 }
+      ]
+    });
+    const text = normalizeText([...summary.paragraphs, ...summary.highlights].join(" "));
+
+    expect(text).toContain("Maior resultado líquido: Negativa, com -R$ 20,00");
+    expect(text).toContain("Melhor resultado sobre ROL: Zero, com 0,00%");
+    expect(text).toContain("Maior ROL: Zero, com R$ 0,00");
+    expect(text).not.toContain("Sem dados");
+  });
+
+  it("does not invent brand leaders for entirely unavailable metrics", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [{ marca: "Alfa", rol_rs: "", resultado_liquido_rs: null, resultado_perc_rol: "inválido" }]
+    });
+
+    expect(summary.paragraphs).toEqual([
+      "Não há resultado líquido numérico disponível para comparação.",
+      "Não há resultado sobre ROL numérico disponível para comparação."
+    ]);
+    expect(summary.highlights).toEqual([]);
+  });
+
+  it("selects a negative brand percentage rather than an unavailable one", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Sem dados", rol_rs: null, resultado_liquido_rs: null, resultado_perc_rol: null },
+        { marca: "Válida", rol_rs: -10, resultado_liquido_rs: -20, resultado_perc_rol: "-2%" }
+      ]
+    });
+    const text = normalizeText([...summary.paragraphs, ...summary.highlights].join(" "));
+
+    expect(text).toContain("Melhor resultado sobre ROL: Válida, com -2,00%");
+    expect(text).toContain("Maior ROL: Válida, com -R$ 10,00");
+    expect(text).not.toContain("Sem dados");
+  });
+
   it("falls back safely without numeric highlights for categorical columns", () => {
     const summary = generateExecutiveSummary({
       columns: ["nome", "categoria"],
