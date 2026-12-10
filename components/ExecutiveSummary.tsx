@@ -46,6 +46,7 @@ export function ExecutiveSummary({
 }: ExecutiveSummaryProps) {
   const [revision, setRevision] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const hasResultRows = data.length > 0;
   const usesBackendSummary = Boolean(backendSummary) && !hasResultRows;
   const summary = useMemo(() => {
@@ -61,9 +62,15 @@ export function ExecutiveSummary({
   }, [onSummaryGenerated, resultKey, summary]);
 
   async function copySummary() {
-    await navigator.clipboard.writeText(summaryToText(summary));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    setCopyError("");
+    setCopied(false);
+    try {
+      await navigator.clipboard.writeText(summaryToText(summary));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopyError("Não foi possível copiar o resumo. Selecione o texto e copie manualmente.");
+    }
   }
 
   return (
@@ -103,6 +110,10 @@ export function ExecutiveSummary({
           ) : null}
         </div>
       </div>
+
+      {copyError ? (
+        <p role="alert" className="mb-3 text-sm text-rose-700">{copyError}</p>
+      ) : null}
 
       <div className="space-y-2 text-sm leading-6 text-slate-700">
         {summary.paragraphs.map((paragraph) => (

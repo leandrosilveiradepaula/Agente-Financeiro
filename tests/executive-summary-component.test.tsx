@@ -42,6 +42,46 @@ afterEach(() => {
 });
 
 describe("ExecutiveSummary", () => {
+  it.each(["rejected", "unavailable"])("reports clipboard failure (%s) and allows a successful retry", async (failure) => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("permission denied")).mockResolvedValue(undefined);
+    const backendSummary: ExecutiveSummaryResult = {
+      title: "Resumo executivo",
+      paragraphs: ["Resultado financeiro disponível."],
+      highlights: ["Destaque"]
+    };
+
+    try {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: failure === "unavailable" ? undefined : { writeText }
+      });
+      const view = render(<ExecutiveSummary columns={[]} data={[]} backendSummary={backendSummary} />);
+      const copyButton = Array.from(view.querySelectorAll("button")).find((button) =>
+        button.textContent?.includes("Copiar resumo")
+      )!;
+
+      await act(async () => { copyButton.click(); });
+      expect(view.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível copiar o resumo");
+      expect(view.textContent).toContain("Resultado financeiro disponível.");
+      expect(copyButton.textContent).toContain("Copiar resumo");
+
+      if (failure === "unavailable") {
+        writeText.mockReset().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+      }
+      await act(async () => { copyButton.click(); });
+      expect(writeText).toHaveBeenLastCalledWith(
+        "Resumo executivo\n\nResultado financeiro disponível.\n\nPrincipais destaques:\n- Destaque"
+      );
+      expect(view.querySelector('[role="alert"]')).toBeNull();
+      expect(copyButton.textContent).toContain("Copiado");
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("uses backend summary only as fallback when there are no result rows", () => {
     const backendSummary: ExecutiveSummaryResult = {
       title: "Resumo executivo",
