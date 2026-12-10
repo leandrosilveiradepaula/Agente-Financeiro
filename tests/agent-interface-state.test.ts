@@ -104,6 +104,43 @@ describe("manual Watson execution", () => {
   });
 
   it.each([
+    { success: true, columns: ["marca", "valor"], data: [], row_count: 0, query_id: "q1" },
+    { result: { columns: ["marca", "valor"], rows: [], rowCount: 0, queryId: "q1" } }
+  ])("loads a complete zero-row result with columns: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.error).toBe("");
+    expect(result.message).toBe("Resultado carregado com sucesso.");
+    expect(result.response).toMatchObject({
+      success: true,
+      columns: ["marca", "valor"],
+      data: [],
+      row_count: 0,
+      query_id: "q1"
+    });
+  });
+
+  it.each([
+    { columns: ["marca"] },
+    { columns: ["marca"], rows: [], row_count: 3 },
+    { columns: ["marca"], rows: [], truncated: true }
+  ])("does not mistake missing or incomplete rows for a zero-row result: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("Nenhum dado encontrado no retorno.");
+  });
+
+  it("does not load an empty result reported as a failure", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      success: false, columns: ["marca"], rows: [], error_message: "Falha na consulta"
+    }));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("Falha na consulta");
+  });
+
+  it.each([
     { rows: [{ marca: "A" }, { marca: { nome: "B" } }] },
     { result: { data: [{ marca: "A" }, null] } },
     [{ data: [42] }]
