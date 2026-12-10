@@ -61,6 +61,10 @@ export function hasExplicitReportPercent(value: unknown): boolean {
   return typeof value === "string" && /%\s*\)?$/.test(value.trim());
 }
 
+export function hasExplicitReportCurrency(value: unknown): boolean {
+  return typeof value === "string" && /^\s*(?:\(\s*)?[+-]?\s*R\$/i.test(value);
+}
+
 export function parseReportNumber(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;
