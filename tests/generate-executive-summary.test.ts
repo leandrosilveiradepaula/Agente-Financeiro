@@ -216,6 +216,42 @@ describe("generateExecutiveSummary", () => {
     expect(summary.highlights[1]).toContain(leader);
   });
 
+  it("reports all tied brand leaders for each metric after normalizing percentages", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Alfa", rol_rs: 100, resultado_liquido_rs: -5, resultado_perc_rol: "50%" },
+        { marca: "Beta", rol_rs: 100, resultado_liquido_rs: -5, resultado_perc_rol: 0.5 },
+        { marca: "Gama", rol_rs: 50, resultado_liquido_rs: -10, resultado_perc_rol: "49%" },
+        { marca: "Sem dados", rol_rs: null, resultado_liquido_rs: "inválido", resultado_perc_rol: null }
+      ]
+    });
+
+    expect(normalizeText(summary.paragraphs[0])).toContain("Alfa, Beta (empate), com -R$ 5,00");
+    expect(summary.paragraphs[1]).toContain("Alfa, Beta (empate), com 50,00%");
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "Maior resultado líquido: Alfa, Beta (empate), com -R$ 5,00.",
+      "Melhor resultado sobre ROL: Alfa, Beta (empate), com 50,00%.",
+      "Maior ROL: Alfa, Beta (empate), com R$ 100,00."
+    ]);
+  });
+
+  it("keeps the leader for each brand metric independent when only some metrics tie", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Alfa", rol_rs: 10, resultado_liquido_rs: 0, resultado_perc_rol: 0 },
+        { marca: "Beta", rol_rs: 20, resultado_liquido_rs: 0, resultado_perc_rol: "-1%" }
+      ]
+    });
+
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "Maior resultado líquido: Alfa, Beta (empate), com R$ 0,00.",
+      "Melhor resultado sobre ROL: Alfa, com 0,00%.",
+      "Maior ROL: Beta, com R$ 20,00."
+    ]);
+  });
+
   it("ignores unavailable brand metrics when selecting leaders, without discarding zero", () => {
     const summary = generateExecutiveSummary({
       columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],

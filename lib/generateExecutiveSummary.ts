@@ -345,29 +345,32 @@ function brandResultSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResul
     return null;
   }
 
-  const bestByResult = validNumericRows(data, resultColumn)
-    .sort((a, b) => b.value - a.value)[0];
-  const bestByPercent = validNumericRows(data, resultPercentColumn)
-    .map((item) => ({
-      ...item,
-      percent: toPercentagePoints(
-        item.value,
-        hasExplicitReportPercent(value(item.row, resultPercentColumn)) ? "percent" : "auto"
-      )
-    }))
-    .sort((a, b) => b.percent - a.percent)[0];
-  const bestByRol = validNumericRows(data, rolColumn)
-    .sort((a, b) => b.value - a.value)[0];
+  // Report every tied leader, keeping the input order for deterministic output.
+  function leaders(items: Array<{ row: ResultRow; value: number }>) {
+    if (!items.length) return [];
+    const maximum = items.reduce((best, item) => Math.max(best, item.value), -Infinity);
+    return items.filter((item) => item.value === maximum);
+  }
 
-  const resultLeader = bestByResult
-    ? `${text(bestByResult.row, brandColumn)}, com ${formatBRL(bestByResult.value)}`
-    : null;
-  const percentLeader = bestByPercent
-    ? `${text(bestByPercent.row, brandColumn)}, com ${formatPercent(bestByPercent.percent, "percent")}`
-    : null;
-  const rolLeader = bestByRol
-    ? `${text(bestByRol.row, brandColumn)}, com ${formatBRL(bestByRol.value)}`
-    : null;
+  const bestByResult = leaders(validNumericRows(data, resultColumn));
+  const bestByPercent = leaders(validNumericRows(data, resultPercentColumn).map((item) => ({
+    ...item,
+    value: toPercentagePoints(
+      item.value,
+      hasExplicitReportPercent(value(item.row, resultPercentColumn)) ? "percent" : "auto"
+    )
+  })));
+  const bestByRol = leaders(validNumericRows(data, rolColumn));
+
+  function leaderText(items: Array<{ row: ResultRow; value: number }>, format: (value: number) => string) {
+    if (!items.length) return null;
+    const names = items.map((item) => text(item.row, brandColumn)).join(", ");
+    return `${names}${items.length > 1 ? " (empate)" : ""}, com ${format(items[0].value)}`;
+  }
+
+  const resultLeader = leaderText(bestByResult, formatBRL);
+  const percentLeader = leaderText(bestByPercent, (percent) => formatPercent(percent, "percent"));
+  const rolLeader = leaderText(bestByRol, formatBRL);
 
   return {
     title: SUMMARY_TITLE,
