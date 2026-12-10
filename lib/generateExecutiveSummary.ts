@@ -488,19 +488,28 @@ function opexByBrandSectorSummary(input: ExecutiveSummaryInput): ExecutiveSummar
     return null;
   }
 
-  const brands = Array.from(new Set(data.map((row) => text(row, brandColumn, "")).filter(Boolean)));
-  const topByBrand = brands.map((brand) => {
-    const rows = data.filter((row) => text(row, brandColumn, "") === brand);
-    return validNumericRows(rows, percentColumn)
-      .map((item) => ({
-        ...item,
-        percent: toPercentagePoints(
-          item.value,
-          hasExplicitReportPercent(value(item.row, percentColumn)) ? "percent" : "auto"
-        )
-      }))
-      .sort((a, b) => b.percent - a.percent)[0]?.row;
-  }).filter((row): row is ResultRow => Boolean(row));
+  // Group in one pass: repeatedly filtering the complete result for every
+  // brand makes manual results with many brands quadratic in the row count.
+  const brands = new Map<string, { row: ResultRow; percent: number } | null>();
+  for (const row of data) {
+    const brand = text(row, brandColumn, "");
+    if (!brand) continue;
+    if (!brands.has(brand)) brands.set(brand, null);
+
+    const numericValue = optionalNumberValue(row, percentColumn);
+    if (numericValue === null) continue;
+
+    const percent = toPercentagePoints(
+      numericValue,
+      hasExplicitReportPercent(value(row, percentColumn)) ? "percent" : "auto"
+    );
+    const current = brands.get(brand);
+    // Keep the first row for equal percentages, as in the stable sort.
+    if (!current || percent > current.percent) brands.set(brand, { row, percent });
+  }
+  const topByBrand = Array.from(brands.values())
+    .filter((item): item is { row: ResultRow; percent: number } => item !== null)
+    .map((item) => item.row);
 
   return {
     title: SUMMARY_TITLE,
@@ -513,7 +522,7 @@ function opexByBrandSectorSummary(input: ExecutiveSummaryInput): ExecutiveSummar
           .map((row) => `${text(row, brandColumn)}: ${text(row, sectorColumn)}`)
           .join("; ")}.`]
       : [],
-    ...(topByBrand.length < brands.length
+    ...(topByBrand.length < brands.size
       ? { warnings: ["Não há percentuais numéricos disponíveis para comparar os setores de algumas marcas."] }
       : {})
   };
