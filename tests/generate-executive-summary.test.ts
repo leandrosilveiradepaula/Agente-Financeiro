@@ -439,6 +439,27 @@ describe("generateExecutiveSummary", () => {
     expect(text).toContain("margem_valor");
   });
 
+  it.each([
+    ["0,50%", "0,50%"],
+    ["(0,50%)", "-0,50%"],
+    ["-1%", "-1,00%"],
+    [0.5, "50,00%"],
+    ["0,5", "50,00%"],
+    [0, "0,00%"]
+  ])("formats the ranking leader's percentage metric %j as %s", (metric, expected) => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_margem", "margem_perc"],
+      data: [
+        { entidade: "Alfa", ranking_margem: 1, margem_perc: metric },
+        { entidade: "Beta", ranking_margem: 2, margem_perc: 10 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      `ranking_margem: liderança na posição 1 para Alfa, com margem_perc de ${expected}.`
+    ]);
+  });
+
   it("summarizes ranking without inventing unrelated metrics", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_global", "valor_total"],
