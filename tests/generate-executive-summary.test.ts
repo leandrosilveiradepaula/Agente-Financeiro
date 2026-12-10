@@ -440,6 +440,48 @@ describe("generateExecutiveSummary", () => {
     expect(summary.highlights).toEqual([]);
   });
 
+  it("uses explicit cost center rankings when all variances are unavailable", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs", "ranking_melhores", "ranking_menores"],
+      data: [
+        { centro_custo: "A", variancia_rs: null, ranking_melhores: 1, ranking_menores: 2 },
+        { centro_custo: "B", variancia_rs: "indisponível", ranking_melhores: 2, ranking_menores: 1 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "Melhor centro de custo: A.",
+      "Pior centro de custo: B."
+    ]);
+  });
+
+  it("reports only the available ranking when variances are unavailable", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs", "ranking_melhores", "ranking_menores"],
+      data: [
+        { centro_custo: "A", variancia_rs: "", ranking_melhores: 1, ranking_menores: null },
+        { centro_custo: "B", variancia_rs: null, ranking_melhores: 2, ranking_menores: "indisponível" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["Melhor centro de custo: A."]);
+  });
+
+  it("continues to prefer valid variances, including zero, over conflicting rankings", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs", "ranking_melhores", "ranking_menores"],
+      data: [
+        { centro_custo: "A", variancia_rs: 0, ranking_melhores: 2, ranking_menores: 1 },
+        { centro_custo: "B", variancia_rs: -10, ranking_melhores: 1, ranking_menores: 2 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      expect.stringContaining("Melhor centro de custo: A, com variação de"),
+      expect.stringContaining("Pior centro de custo: B, com variação de")
+    ]);
+  });
+
   it("ignores unavailable cost center rankings independently for best and worst", () => {
     const summary = generateExecutiveSummary({
       columns: ["centro_custo", "ranking_melhores", "ranking_menores"],
