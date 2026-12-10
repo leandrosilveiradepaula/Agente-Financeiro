@@ -588,6 +588,8 @@ export default function Home() {
   }
 
   function loadHistoryItem(item: QueryHistoryItem) {
+    // A pending generation belongs to the previous workspace, not this history item.
+    generationRequestRef.current += 1;
     const safeSql = canViewSqlByPolicy ? item.sql : "";
     setQuestion(item.pergunta);
     setSql(safeSql);
@@ -690,6 +692,8 @@ export default function Home() {
   }
 
   function clearWorkspace() {
+    // Ignore responses (including errors) from a generation started before the reset.
+    generationRequestRef.current += 1;
     setQuestion("");
     setSql("");
     setGeneration({
