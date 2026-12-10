@@ -504,7 +504,7 @@ function columnTokens(column: string) {
 function relatedMetricColumn(rankingColumn: string, columns: string[], data: ResultRow[]) {
   const rankingTokens = new Set(columnTokens(rankingColumn));
   const candidates = metricColumns(columns, data)
-    .filter((column) => column !== rankingColumn)
+    .filter((column) => !isRankingColumn(column))
     .map((column) => {
       const tokens = columnTokens(column);
       const score = tokens.filter((token) => rankingTokens.has(token)).length;

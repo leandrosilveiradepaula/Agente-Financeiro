@@ -655,6 +655,31 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("does not treat other ranking positions as financial metrics", () => {
+    const data = [
+      { entidade: "Alfa", ranking_receita: 1, ranking_receita_anual: 3, receita_rs: 250 },
+      { entidade: "Beta", ranking_receita: 2, ranking_receita_anual: 1, receita_rs: 150 }
+    ];
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_receita", "ranking_receita_anual", "receita_rs"],
+      data
+    });
+
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "ranking_receita: liderança na posição 1 para Alfa, com receita_rs de R$ 250,00.",
+      "ranking_receita_anual: liderança na posição 1 para Beta, com receita_rs de R$ 150,00."
+    ]);
+
+    const ranksOnly = generateExecutiveSummary({
+      columns: ["entidade", "ranking_receita", "ranking_receita_anual"],
+      data
+    });
+    expect(ranksOnly.highlights).toEqual([
+      "ranking_receita: liderança na posição 1 para Alfa.",
+      "ranking_receita_anual: liderança na posição 1 para Beta."
+    ]);
+  });
+
   it("summarizes ranking without inventing unrelated metrics", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_global", "valor_total"],
