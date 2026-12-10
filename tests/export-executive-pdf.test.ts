@@ -160,6 +160,35 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("preserves financial units in ranking columns instead of presenting them as positions", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["ranking_geral"],
+      data: [
+        { ranking_geral: "R$ 1,00" },
+        { ranking_geral: "(R$ 2,00)" },
+        { ranking_geral: "1%" },
+        { ranking_geral: "(2%)" },
+        { ranking_geral: "3" },
+        { ranking_geral: 4 },
+        { ranking_geral: null }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["R$ 1,00"],
+      ["(R$ 2,00)"],
+      ["1%"],
+      ["(2%)"],
+      ["3"],
+      ["4"],
+      [""]
+    ]);
+  });
+
   it("does not turn explicit percentages in monetary columns into currency", () => {
     exportExecutivePdf({
       question: "Pergunta",
