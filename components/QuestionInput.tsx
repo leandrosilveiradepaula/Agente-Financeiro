@@ -35,7 +35,8 @@ export function QuestionInput({
         onChange={(event) => onQuestionChange(event.target.value)}
         disabled={disabled}
         onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && canSubmit) {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && canSubmit && !isLoading && !disabled) {
+            event.preventDefault();
             onSubmit();
           }
         }}
