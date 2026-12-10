@@ -6,6 +6,43 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("ignores nonpositive, fractional and unsafe ranking positions in generic rankings", () => {
+    const columns = ["entidade", "ranking_receita"];
+    const data = [
+      { entidade: "Negativo", ranking_receita: -1 },
+      { entidade: "Zero", ranking_receita: 0 },
+      { entidade: "Fração", ranking_receita: 0.5 },
+      { entidade: "Impreciso", ranking_receita: 9007199254740992 },
+      { entidade: "Alfa", ranking_receita: "2" },
+      { entidade: "Beta", ranking_receita: 2 }
+    ];
+    const original = JSON.stringify(data);
+
+    expect(generateExecutiveSummary({ columns, data }).highlights).toEqual([
+      "ranking_receita: liderança na posição 2 para Alfa, Beta."
+    ]);
+    expect(generateExecutiveSummary({ columns, data: data.slice(0, 4) }).highlights.join(" "))
+      .not.toContain("liderança na posição");
+    expect(JSON.stringify(data)).toBe(original);
+  });
+
+  it("ignores invalid positions independently in each cost center ranking", () => {
+    const columns = ["centro_custo", "ranking_melhores", "ranking_menores"];
+    const data = [
+      { centro_custo: "Inválido", ranking_melhores: -2, ranking_menores: 0.5 },
+      { centro_custo: "Alfa", ranking_melhores: 1, ranking_menores: 0 },
+      { centro_custo: "Beta", ranking_melhores: 2, ranking_menores: "1" }
+    ];
+
+    expect(generateExecutiveSummary({ columns, data }).highlights).toEqual([
+      "Melhor centro de custo: Alfa.",
+      "Pior centro de custo: Beta."
+    ]);
+    const unavailable = generateExecutiveSummary({ columns, data: data.slice(0, 1) });
+    expect(unavailable.highlights).toEqual([]);
+    expect(unavailable.paragraphs).toContain("Não há valores numéricos disponíveis para comparar os centros de custo.");
+  });
+
   it("does not treat currency or percentages as generic ranking positions", () => {
     const columns = ["entidade", "ranking_receita"];
     const data = [
