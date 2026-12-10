@@ -328,34 +328,41 @@ function brandResultSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResul
     return null;
   }
 
-  const bestByResult = byNumber(data, resultColumn, "desc")[0];
-  const [bestByPercent] = data
-    .map((row) => {
-      const rawPercent = value(row, resultPercentColumn);
-      return {
-        row,
-        percent: toPercentagePoints(
-          parseReportNumber(rawPercent) ?? 0,
-          hasExplicitReportPercent(rawPercent) ? "percent" : "auto"
-        )
-      };
-    })
-    .sort((a, b) => b.percent - a.percent);
-  const percentLeader = text(bestByPercent.row, brandColumn);
-  const formattedPercent = formatPercent(bestByPercent.percent, "percent");
-  const bestByRol = byNumber(data, rolColumn, "desc")[0];
+  const bestByResult = validNumericRows(data, resultColumn)
+    .sort((a, b) => b.value - a.value)[0];
+  const bestByPercent = validNumericRows(data, resultPercentColumn)
+    .map((item) => ({
+      ...item,
+      percent: toPercentagePoints(
+        item.value,
+        hasExplicitReportPercent(value(item.row, resultPercentColumn)) ? "percent" : "auto"
+      )
+    }))
+    .sort((a, b) => b.percent - a.percent)[0];
+  const bestByRol = validNumericRows(data, rolColumn)
+    .sort((a, b) => b.value - a.value)[0];
+
+  const resultLeader = bestByResult
+    ? `${text(bestByResult.row, brandColumn)}, com ${formatBRL(bestByResult.value)}`
+    : null;
+  const percentLeader = bestByPercent
+    ? `${text(bestByPercent.row, brandColumn)}, com ${formatPercent(bestByPercent.percent, "percent")}`
+    : null;
+  const rolLeader = bestByRol
+    ? `${text(bestByRol.row, brandColumn)}, com ${formatBRL(bestByRol.value)}`
+    : null;
 
   return {
     title: SUMMARY_TITLE,
     paragraphs: [
-      `O maior resultado líquido aparece em ${text(bestByResult, brandColumn)}, com ${formatBRL(numberValue(bestByResult, resultColumn))}.`,
-      `O melhor resultado sobre ROL é ${percentLeader}, com ${formattedPercent}.`
+      resultLeader ? `O maior resultado líquido aparece em ${resultLeader}.` : "Não há resultado líquido numérico disponível para comparação.",
+      percentLeader ? `O melhor resultado sobre ROL é ${percentLeader}.` : "Não há resultado sobre ROL numérico disponível para comparação."
     ],
     highlights: [
-      `Maior resultado líquido: ${text(bestByResult, brandColumn)}, com ${formatBRL(numberValue(bestByResult, resultColumn))}.`,
-      `Melhor resultado sobre ROL: ${percentLeader}, com ${formattedPercent}.`,
-      `Maior ROL: ${text(bestByRol, brandColumn)}, com ${formatBRL(numberValue(bestByRol, rolColumn))}.`
-    ]
+      resultLeader ? `Maior resultado líquido: ${resultLeader}.` : null,
+      percentLeader ? `Melhor resultado sobre ROL: ${percentLeader}.` : null,
+      rolLeader ? `Maior ROL: ${rolLeader}.` : null
+    ].filter((highlight): highlight is string => Boolean(highlight))
   };
 }
 
