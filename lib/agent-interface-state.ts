@@ -112,6 +112,16 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "Formato inesperado no retorno do Watson." };
   }
 
+  // The table and CSV use the declared columns, not the keys in each row.
+  // Reject an incomplete schema rather than silently hiding financial data.
+  const columns = new Set(normalized.columns);
+  if (normalized.data.some((row) => Object.keys(row).some((key) => !columns.has(key)))) {
+    return {
+      ...initialState,
+      error: "As colunas informadas não incluem todos os campos dos dados. Corrija o JSON antes de carregar."
+    };
+  }
+
   return {
     ...initialState,
     response: normalized,
