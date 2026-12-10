@@ -828,6 +828,30 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("recognizes percent-symbol metric columns in ranking summaries", () => {
+    const columns = ["entidade", "ranking_margem", "margem_%"];
+    const summary = generateExecutiveSummary({
+      columns,
+      data: [
+        { entidade: "Alfa", ranking_margem: 1, "margem_%": 0.5 },
+        { entidade: "Beta", ranking_margem: 2, "margem_%": "20%" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_margem: liderança na posição 1 para Alfa, com margem_% de 50,00%."
+    ]);
+
+    const invalidLeader = generateExecutiveSummary({
+      columns,
+      data: [
+        { entidade: "Alfa", ranking_margem: 1, "margem_%": "R$ 50,00" },
+        { entidade: "Beta", ranking_margem: 2, "margem_%": "20%" }
+      ]
+    });
+    expect(invalidLeader.highlights).toEqual(["ranking_margem: liderança na posição 1 para Alfa."]);
+  });
+
   it("does not treat other ranking positions as financial metrics", () => {
     const data = [
       { entidade: "Alfa", ranking_receita: 1, ranking_receita_anual: 3, receita_rs: 250 },

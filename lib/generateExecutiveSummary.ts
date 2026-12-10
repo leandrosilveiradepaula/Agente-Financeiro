@@ -115,7 +115,7 @@ function text(row: ResultRow | undefined, column?: string, fallback = "não info
 
 function isPercentageColumn(column: string) {
   const normalized = columnKey(column);
-  return /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual");
+  return column.includes("%") || /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual");
 }
 
 function optionalNumberValue(row: ResultRow | undefined, column?: string): number | null {
