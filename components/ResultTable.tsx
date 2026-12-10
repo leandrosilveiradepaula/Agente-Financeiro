@@ -70,14 +70,18 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
     type: "text/csv;charset=utf-8"
   });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  let link: HTMLAnchorElement | undefined;
 
-  link.href = url;
-  link.download = csvFilename(new Date(), visibleOnly);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  try {
+    link = document.createElement("a");
+    link.href = url;
+    link.download = csvFilename(new Date(), visibleOnly);
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link?.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "ascending" | "descending") {
