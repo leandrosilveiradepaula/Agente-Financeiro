@@ -135,7 +135,7 @@ function byNumber(data: ResultRow[], column: string, direction: "asc" | "desc") 
   });
 }
 
-function formatMetricValue(column: string, metricValue: number) {
+function formatMetricValue(column: string, metricValue: number, rawValue: unknown) {
   const normalized = columnKey(column);
 
   if (normalized.endsWith("_rs")) {
@@ -143,7 +143,7 @@ function formatMetricValue(column: string, metricValue: number) {
   }
 
   if (normalized.endsWith("_perc") || normalized.startsWith("perc_") || normalized.includes("percentual")) {
-    return formatPercent(metricValue);
+    return formatPercent(metricValue, hasExplicitReportPercent(rawValue) ? "percent" : "auto");
   }
 
   return formatNumber(metricValue);
@@ -508,7 +508,7 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
     const leaderMetric = leaders.length === 1 ? optionalNumberValue(leaders[0].row, metricColumn) : null;
     const metricText =
       metricColumn && leaderMetric !== null
-        ? `, com ${metricColumn} de ${formatMetricValue(metricColumn, leaderMetric)}`
+        ? `, com ${metricColumn} de ${formatMetricValue(metricColumn, leaderMetric, value(leaders[0].row, metricColumn))}`
         : "";
 
     return `${rankingColumn}: liderança na posição ${formatNumber(bestRank)} para ${labels.join(
