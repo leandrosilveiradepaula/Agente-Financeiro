@@ -672,6 +672,22 @@ describe("generateExecutiveSummary", () => {
     expect(summary.highlights.join(" ")).toContain("A, B");
   });
 
+  it("summarizes large manual ranking results without exceeding the argument limit", () => {
+    const rows = Array.from({ length: 200_000 }, (_, index) => ({
+      entidade: `Linha ${index}`,
+      ranking_geral: index === 10 || index === 199_999 ? 1 : 2
+    }));
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_geral"],
+      data: rows
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_geral: liderança na posição 1 para Linha 10, Linha 199999."
+    ]);
+    expect(rows[10].ranking_geral).toBe(1);
+  });
+
   it("ignores invalid ranking values", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_geral"],
