@@ -201,6 +201,27 @@ describe("manual Watson execution", () => {
     expect(result.message).toBe("Resultado carregado com sucesso.");
   });
 
+  it.each([
+    { columns: ["marca"], rows: [{ marca: "A", valor: 100 }] },
+    { result: { columns: ["marca"], data: [{ marca: "A" }, { marca: "B", valor: 0 }] } }
+  ])("rejects a declared schema that would hide row fields: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("As colunas informadas não incluem todos os campos dos dados. Corrija o JSON antes de carregar.");
+  });
+
+  it("accepts sparse rows and unused declared columns without changing their order", () => {
+    const rows = [{ marca: "A", valor: 0 }, { marca: "B" }];
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["valor", "marca", "setor"], rows
+    }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.columns).toEqual(["valor", "marca", "setor"]);
+    expect(result.response?.data).toEqual(rows);
+  });
+
   it("honors an explicit empty row array over a populated fallback", () => {
     const result = resolveManualWatsonExecution(JSON.stringify({
       data: [],
