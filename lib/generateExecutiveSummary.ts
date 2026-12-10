@@ -105,7 +105,9 @@ function value(row: ResultRow | undefined, column?: string): ResultRow[string] {
     return null;
   }
 
-  return row[column] ?? row[column.toLowerCase()] ?? null;
+  // Column names identify distinct result fields, even when they differ only
+  // by case. Match the table's exact, own-property lookup for sparse rows.
+  return Object.prototype.hasOwnProperty.call(row, column) ? row[column] ?? null : null;
 }
 
 function text(row: ResultRow | undefined, column?: string, fallback = "não informado") {
