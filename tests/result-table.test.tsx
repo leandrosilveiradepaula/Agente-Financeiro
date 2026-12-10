@@ -314,6 +314,24 @@ describe("interactive result analysis", () => {
     expect(csv).toBe(`nome;${column}\nsegundo;2\nprimeiro;1`);
   });
 
+  it.each(["rank_perc_rol", "posição_por_perc_rol", "classificação_valor_rs"])(
+    "displays, highlights and sorts %s as positions",
+    (column) => {
+      const view = render(<ResultTable columns={["nome", column]} data={[
+        { nome: "segundo", [column]: 2 },
+        { nome: "primeiro", [column]: 1 }
+      ]} />);
+      const cells = Array.from(view.querySelectorAll("tbody tr"), (row) => row.lastElementChild!);
+      expect(cells.map((cell) => cell.textContent)).toEqual(["2", "1"]);
+      expect(cells.map((cell) => cell.querySelector("span")?.className.includes("bg-emerald-50")))
+        .toEqual([false, true]);
+      click(buttonNamed(view, `Ordenar por ${column}`));
+      expect(rowNames(view)).toEqual(["primeiro", "segundo"]);
+      click(buttonNamed(view, `Ordenar por ${column}`));
+      expect(rowNames(view)).toEqual(["segundo", "primeiro"]);
+    }
+  );
+
   it("keeps ordinary and currency columns in raw numeric order", () => {
     const view = render(
       <ResultTable columns={["nome", "valor", "perc_rs"]} data={[
