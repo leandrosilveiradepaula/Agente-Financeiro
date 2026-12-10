@@ -187,7 +187,18 @@ function rowLabel(row: ResultRow | undefined, columns: string[], maxLabels = 2) 
     .map((column) => text(row, column, ""))
     .filter(Boolean);
 
-  return labels.slice(0, maxLabels).join(" / ") || "linha não identificada";
+  if (labels.length) {
+    return labels.slice(0, maxLabels).join(" / ");
+  }
+
+  // Some budget results identify rows by sector or another descriptive field
+  // rather than by one of the preferred financial dimensions.
+  for (const dimension of ["setor", "descricao", "nome", "categoria", "entidade"]) {
+    const label = text(row, findColumn(columns, [dimension]), "");
+    if (label) return label;
+  }
+
+  return "linha não identificada";
 }
 
 function splitVarianceRows(data: ResultRow[], varianceColumn: string) {
