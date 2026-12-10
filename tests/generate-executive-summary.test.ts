@@ -80,6 +80,35 @@ describe("generateExecutiveSummary", () => {
     expect(unavailable.paragraphs).toContain("Não há valores numéricos disponíveis para comparar os centros de custo.");
   });
 
+  it("summarizes many brands in encounter order, retaining first ties and warnings", () => {
+    const data = [
+      { marca: "Sem dados", setor: "Inválido", perc_representatividade: "R$ 10" },
+      ...Array.from({ length: 5000 }, (_, index) => ({
+        marca: `Marca ${index}`,
+        setor: "Primeiro",
+        perc_representatividade: "7%"
+      })),
+      { marca: "Marca 0", setor: "Empate", perc_representatividade: 0.07 },
+      { marca: "Marca 1", setor: "Maior", perc_representatividade: 0.5 },
+      { marca: "", setor: "Ignorado", perc_representatividade: 1 }
+    ];
+    const original = JSON.stringify(data);
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data
+    });
+
+    expect(summary.highlights).toEqual([
+      `Principais setores por marca: ${Array.from({ length: 5000 }, (_, index) =>
+        `Marca ${index}: ${index === 1 ? "Maior" : "Primeiro"}`
+      ).join("; ")}.`
+    ]);
+    expect(summary.warnings).toEqual([
+      "Não há percentuais numéricos disponíveis para comparar os setores de algumas marcas."
+    ]);
+    expect(JSON.stringify(data)).toBe(original);
+  });
+
   it("compares sector percentages in the same unit and excludes unavailable values", () => {
     const summary = generateExecutiveSummary({
       columns: ["marca", "setor", "perc_representatividade"],
