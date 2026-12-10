@@ -10,7 +10,14 @@ export function formatBRL(value: number): string {
 }
 
 export function toPercentagePoints(value: number, unit: "auto" | "percent" = "auto"): number {
-  return unit === "auto" && Math.abs(value) <= 1 ? value * 100 : value;
+  if (unit !== "auto" || value === 0 || Math.abs(value) > 1 || !Number.isFinite(value)) {
+    return value;
+  }
+
+  // Shift the decimal exponent rather than multiplying binary floats: for example,
+  // 0.29 * 100 is slightly less than 29 and would break ties with "29%".
+  const [mantissa, exponent = "0"] = value.toString().split("e");
+  return Number(`${mantissa}e${Number(exponent) + 2}`);
 }
 
 export function formatPercent(value: number, unit: "auto" | "percent" = "auto"): string {
