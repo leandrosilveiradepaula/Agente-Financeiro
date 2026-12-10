@@ -362,6 +362,41 @@ describe("generateExecutiveSummary", () => {
     expect(text).toContain("4.03.01.01.01");
   });
 
+  it("does not treat percentage values as monetary variances", () => {
+    const summary = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [
+        { grupo_dre: "Percentual", realizado_rs: 100, orcado_rs: 50, variancia_rs: "-500%" },
+        { grupo_dre: "Monetário", realizado_rs: 60, orcado_rs: 50, variancia_rs: "R$ 10,00" }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("Monetário");
+    expect(summary.paragraphs[0]).not.toContain("Percentual");
+    expect(summary.highlights.join(" ")).not.toContain("Percentual");
+
+    const unavailable = generateExecutiveSummary({
+      columns: varianceColumns,
+      data: [{ grupo_dre: "Percentual", realizado_rs: 100, orcado_rs: 50, variancia_rs: "(50%)" }]
+    });
+    expect(unavailable.paragraphs).toEqual(["Não há variações numéricas disponíveis para comparar o orçamento."]);
+    expect(unavailable.highlights).toEqual([]);
+  });
+
+  it("excludes percentages from monetary brand leaders without discarding valid amounts", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "A", rol_rs: "900%", resultado_liquido_rs: "500%", resultado_perc_rol: "20%" },
+        { marca: "B", rol_rs: "R$ 100,00", resultado_liquido_rs: 10, resultado_perc_rol: "10%" }
+      ]
+    });
+
+    expect(normalizeText(summary.paragraphs[0])).toContain("B, com R$ 10,00");
+    expect(normalizeText(summary.highlights.join(" "))).toContain("Maior ROL: B, com R$ 100,00");
+    expect(summary.paragraphs[1]).toContain("A, com 20,00%");
+  });
+
   it("does not use a variance with contradictory currency and percent units", () => {
     const summary = generateExecutiveSummary({
       columns: varianceColumns,
