@@ -98,7 +98,10 @@ function formatPdfTableValue(column: string, value: unknown): string {
   const numericValue = parseNumericValue(value);
 
   if (normalizedColumn.startsWith("ranking_") || normalizedColumn.includes("ranking")) {
-    return numericValue === null ? truncatePdfText(text) : formatNumber(Math.round(numericValue));
+    // Monetary amounts and percentages are not ranking positions; retain their units.
+    return numericValue === null || hasExplicitReportCurrency(value) || hasExplicitReportPercent(value)
+      ? truncatePdfText(text)
+      : formatNumber(Math.round(numericValue));
   }
 
   if (normalizedColumn.endsWith("_rs")) {
