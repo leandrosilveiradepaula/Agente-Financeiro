@@ -296,6 +296,24 @@ describe("interactive result analysis", () => {
     }
   );
 
+  it("displays and sorts percentage rankings as positions, without changing exports", async () => {
+    const column = "ranking_por_perc_rol";
+    const view = render(<ResultTable columns={["nome", column]} data={[
+      { nome: "segundo", [column]: 2 },
+      { nome: "primeiro", [column]: 1 }
+    ]} />);
+
+    expect(Array.from(view.querySelectorAll("tbody tr"), (row) => row.lastElementChild?.textContent))
+      .toEqual(["2", "1"]);
+    click(buttonNamed(view, `Ordenar por ${column}`));
+    expect(rowNames(view)).toEqual(["primeiro", "segundo"]);
+    click(buttonNamed(view, `Ordenar por ${column}`));
+    expect(rowNames(view)).toEqual(["segundo", "primeiro"]);
+    click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+    const csv = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(csv).toBe(`nome;${column}\nsegundo;2\nprimeiro;1`);
+  });
+
   it("keeps ordinary and currency columns in raw numeric order", () => {
     const view = render(
       <ResultTable columns={["nome", "valor", "perc_rs"]} data={[
