@@ -76,7 +76,7 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
   URL.revokeObjectURL(url);
 }
 
-function compareValues(a: ResultRow[string], b: ResultRow[string, direction: "ascending" | "descending") {
+function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "ascending" | "descending") {
   // Missing values remain last regardless of direction.
   if (a == null || b == null) {
     return a == null ? (b == null ? 0 : 1) : -1;
