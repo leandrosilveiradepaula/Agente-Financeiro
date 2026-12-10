@@ -113,10 +113,18 @@ function text(row: ResultRow | undefined, column?: string, fallback = "não info
   return raw === null || raw === undefined || raw === "" ? fallback : String(raw);
 }
 
+function isPercentageColumn(column: string) {
+  const normalized = columnKey(column);
+  return /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual");
+}
+
 function optionalNumberValue(row: ResultRow | undefined, column?: string): number | null {
   const rawValue = value(row, column);
-  // A percentage in a monetary column cannot be compared as a currency amount.
-  if (column && columnKey(column).endsWith("_rs") && hasExplicitReportPercent(rawValue)) {
+  // Explicit units must agree with the metric before it can be compared.
+  if (column && (
+    (columnKey(column).endsWith("_rs") && hasExplicitReportPercent(rawValue)) ||
+    (isPercentageColumn(column) && hasExplicitReportCurrency(rawValue))
+  )) {
     return null;
   }
   return parseReportNumber(rawValue);
@@ -146,7 +154,7 @@ function formatMetricValue(column: string, metricValue: number, rawValue: unknow
     return formatBRL(metricValue);
   }
 
-  if (/(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual")) {
+  if (isPercentageColumn(column)) {
     return formatPercent(metricValue, hasExplicitReportPercent(rawValue) ? "percent" : "auto");
   }
 

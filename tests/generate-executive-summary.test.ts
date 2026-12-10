@@ -28,6 +28,22 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("excludes currency amounts from sector percentages and warns when a brand has no valid percentage", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Financeiro", perc_representatividade: "R$ 900,00" },
+        { marca: "A", setor: "Vendas", perc_representatividade: "20%" },
+        { marca: "B", setor: "Operações", perc_representatividade: "(R$ 100,00)" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["Principais setores por marca: A: Vendas."]);
+    expect(summary.warnings).toEqual([
+      "Não há percentuais numéricos disponíveis para comparar os setores de algumas marcas."
+    ]);
+  });
+
   it("includes scientific percentage strings when comparing sector leaders", () => {
     const summary = generateExecutiveSummary({
       columns: ["marca", "setor", "perc_representatividade"],
@@ -299,6 +315,30 @@ describe("generateExecutiveSummary", () => {
       "Não há resultado sobre ROL numérico disponível para comparação."
     ]);
     expect(summary.highlights).toEqual([]);
+  });
+
+  it("does not compare currency amounts as brand percentages", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [
+        { marca: "Alfa", rol_rs: 100, resultado_liquido_rs: 10, resultado_perc_rol: "R$ 900,00" },
+        { marca: "Beta", rol_rs: 50, resultado_liquido_rs: 5, resultado_perc_rol: "-2%" }
+      ]
+    });
+
+    expect(summary.paragraphs[1]).toBe("O melhor resultado sobre ROL é Beta, com -2,00%.");
+    expect(summary.highlights[1]).toBe("Melhor resultado sobre ROL: Beta, com -2,00%.");
+    expect(normalizeText(summary.highlights[0])).toContain("Alfa, com R$ 10,00");
+  });
+
+  it("reports an unavailable brand percentage when every value is currency", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "rol_rs", "resultado_liquido_rs", "resultado_perc_rol"],
+      data: [{ marca: "Alfa", rol_rs: 100, resultado_liquido_rs: 10, resultado_perc_rol: "R$ 1,00" }]
+    });
+
+    expect(summary.paragraphs[1]).toBe("Não há resultado sobre ROL numérico disponível para comparação.");
+    expect(summary.highlights.some((item) => item.startsWith("Melhor resultado sobre ROL"))).toBe(false);
   });
 
   it("selects a negative brand percentage rather than an unavailable one", () => {
@@ -763,6 +803,18 @@ describe("generateExecutiveSummary", () => {
     expect(summary.highlights).toEqual([
       `${ranking}: liderança na posição 1 para Alfa, com ${column} de ${expected}.`
     ]);
+  });
+
+  it("does not format a ranking leader's currency amount as a percentage", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_margem", "margem_perc_rol"],
+      data: [
+        { entidade: "Alfa", ranking_margem: 1, margem_perc_rol: "R$ 50,00" },
+        { entidade: "Beta", ranking_margem: 2, margem_perc_rol: "10%" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["ranking_margem: liderança na posição 1 para Alfa."]);
   });
 
   it("does not interpret a partial perc token as a percentage", () => {
