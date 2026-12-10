@@ -21,7 +21,9 @@ function isHistoryItem(value: unknown): value is QueryHistoryItem {
     typeof item.detected_intent === "string" &&
     typeof item.validation_status === "string" &&
     typeof item.created_at === "string" &&
-    typeof item.executed_watson === "boolean"
+    typeof item.executed_watson === "boolean" &&
+    // The history panel renders this optional field as text.
+    (item.query_id === undefined || typeof item.query_id === "string")
   );
 }
 
