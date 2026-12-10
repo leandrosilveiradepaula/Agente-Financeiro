@@ -161,9 +161,15 @@ function drawWrappedText(
   maxWidth: number,
   lineHeight = 5.2
 ) {
-  const lines = doc.splitTextToSize(text, maxWidth);
-  doc.text(lines, x, y);
-  return y + lines.length * lineHeight;
+  const lines = doc.splitTextToSize(text, maxWidth) as string[];
+
+  for (const line of lines) {
+    y = ensureSpace(doc, y, lineHeight);
+    doc.text(line, x, y);
+    y += lineHeight;
+  }
+
+  return y;
 }
 
 function drawParagraphs(doc: jsPDF, paragraphs: string[], y: number) {

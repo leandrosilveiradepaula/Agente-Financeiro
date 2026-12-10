@@ -3,7 +3,8 @@ import { exportExecutivePdf } from "@/lib/exportExecutivePdf";
 
 const mocks = vi.hoisted(() => ({
   autoTable: vi.fn(),
-  save: vi.fn()
+  save: vi.fn(),
+  texts: [] as Array<{ text: string | string[]; y: number; page: number }>
 }));
 
 vi.mock("jspdf-autotable", () => ({
@@ -24,15 +25,18 @@ vi.mock("jspdf", () => ({
     setTextColor = vi.fn();
     setFont = vi.fn();
     setFontSize = vi.fn();
-    text = vi.fn();
+    page = 1;
+    text = vi.fn((text: string | string[], _x: number, y: number) => {
+      mocks.texts.push({ text, y, page: this.page });
+    });
     setDrawColor = vi.fn();
     setLineWidth = vi.fn();
     line = vi.fn();
-    splitTextToSize = (text: string) => [text];
+    splitTextToSize = (text: string) => text.split("\n");
     roundedRect = vi.fn();
-    addPage = vi.fn();
-    getNumberOfPages = () => 1;
-    setPage = vi.fn();
+    addPage = vi.fn(() => { this.page += 1; });
+    getNumberOfPages = () => this.page;
+    setPage = vi.fn((page: number) => { this.page = page; });
     save = mocks.save;
   }
 }));
@@ -41,6 +45,33 @@ describe("exportExecutivePdf", () => {
   beforeEach(() => {
     mocks.autoTable.mockClear();
     mocks.save.mockClear();
+    mocks.texts.length = 0;
+  });
+
+  it.each(["question", "paragraph"] as const)("paginates a long %s without losing lines", (field) => {
+    const lines = Array.from({ length: 100 }, (_, index) => `linha longa ${index}`);
+    exportExecutivePdf({
+      question: field === "question" ? lines.join("\n") : "Pergunta",
+      sql: "",
+      columns: [],
+      data: [],
+      metadata: {},
+      executiveSummary: {
+        title: "Resumo executivo",
+        paragraphs: field === "paragraph" ? [lines.join("\n")] : [],
+        highlights: []
+      },
+      settings: { pdfMaxRows: 10, pdfMaxColumns: 8, pdfIncludeSql: false, pdfMaxSqlLines: 20 }
+    });
+
+    const rendered = mocks.texts.filter((entry) => typeof entry.text === "string" && entry.text.startsWith("linha longa "));
+    expect(rendered.map((entry) => entry.text)).toEqual(lines);
+    expect(new Set(rendered.map((entry) => entry.page)).size).toBeGreaterThan(1);
+    expect(rendered.every((entry) => entry.y >= 22 && entry.y <= 277)).toBe(true);
+    const lastLine = rendered[rendered.length - 1];
+    const nextTitle = mocks.texts.find((entry) => entry.text === (field === "question" ? "Resumo executivo" : "Tabela resumida"));
+    expect(nextTitle).toBeDefined();
+    expect(nextTitle!.page > lastLine.page || (nextTitle!.page === lastLine.page && nextTitle!.y > lastLine.y)).toBe(true);
   });
 
   it("preserves explicit percentages while formatting numeric ratios in the PDF table", () => {
