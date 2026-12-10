@@ -105,7 +105,12 @@ function formatPdfTableValue(column: string, value: unknown): string {
     return numericValue === null ? truncatePdfText(text) : formatBRL(numericValue);
   }
 
-  if (normalizedColumn.includes("_perc") || normalizedColumn.startsWith("perc_") || normalizedColumn.includes("percentual")) {
+  if (
+    normalizedColumn.includes("_perc") ||
+    normalizedColumn.startsWith("perc_") ||
+    normalizedColumn.includes("percentual") ||
+    normalizedColumn.includes("%")
+  ) {
     return numericValue === null
       ? truncatePdfText(text)
       : formatPercent(numericValue, hasExplicitReportPercent(value) ? "percent" : "auto");
