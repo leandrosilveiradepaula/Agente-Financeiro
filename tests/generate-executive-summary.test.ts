@@ -430,6 +430,42 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("reports all tied cost centers at both extremes of variance", () => {
+    const data = [
+      { centro_custo: "A", variancia_rs: 10 },
+      { centro_custo: "B", variancia_rs: 10 },
+      { centro_custo: "C", variancia_rs: -5 },
+      { centro_custo: "D", variancia_rs: -5 },
+      { centro_custo: "Ausente", variancia_rs: null }
+    ];
+    const original = JSON.stringify(data);
+    const summary = generateExecutiveSummary({ columns: ["centro_custo", "variancia_rs"], data });
+
+    expect(summary.highlights.map(normalizeText)).toEqual([
+      "Melhores centros de custo (empate): A, B, com variação de R$ 10,00.",
+      "Piores centros de custo (empate): C, D, com variação de -R$ 5,00."
+    ]);
+    expect(JSON.stringify(data)).toBe(original);
+  });
+
+  it("reports ties in each explicit ranking when variances are unavailable", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs", "ranking_melhores", "ranking_menores"],
+      data: [
+        { centro_custo: "A", variancia_rs: null, ranking_melhores: 1, ranking_menores: 3 },
+        { centro_custo: "B", variancia_rs: null, ranking_melhores: 1, ranking_menores: 2 },
+        { centro_custo: "C", variancia_rs: null, ranking_melhores: 3, ranking_menores: 1 },
+        { centro_custo: "D", variancia_rs: null, ranking_melhores: 2, ranking_menores: 1 },
+        { centro_custo: "Ausente", variancia_rs: null, ranking_melhores: null, ranking_menores: null }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "Melhores centros de custo (empate): A, B.",
+      "Piores centros de custo (empate): C, D."
+    ]);
+  });
+
   it("does not invent zero variances when no cost center value is available", () => {
     const summary = generateExecutiveSummary({
       columns: ["centro_custo", "variancia_rs", "realizado_rs", "orcado_rs"],

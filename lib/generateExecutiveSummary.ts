@@ -392,18 +392,24 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
   const varianceRows = varianceColumn ? validNumericRows(data, varianceColumn) : [];
   // A present but empty variance column must not hide usable explicit rankings.
   const useVariance = varianceRows.length > 0;
-  const best = useVariance
-    ? [...varianceRows].sort((a, b) => b.value - a.value)[0]?.row
-    : bestRankingColumn
-      ? validNumericRows(data, bestRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
-      : undefined;
-  const worst = useVariance
-    ? [...varianceRows].sort((a, b) => a.value - b.value)[0]?.row
-    : worstRankingColumn
-      ? validNumericRows(data, worstRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
-      : undefined;
+  // Preserve all tied leaders instead of selecting an arbitrary first row.
+  function leaders(rows: ReturnType<typeof validNumericRows>, direction: "min" | "max") {
+    if (!rows.length) return [];
+    const extreme = rows.reduce(
+      (current, item) => direction === "min" ? Math.min(current, item.value) : Math.max(current, item.value),
+      rows[0].value
+    );
+    return rows.filter((item) => item.value === extreme);
+  }
 
-  if (!best && !worst) {
+  const best = useVariance
+    ? leaders(varianceRows, "max")
+    : bestRankingColumn ? leaders(validNumericRows(data, bestRankingColumn), "min") : [];
+  const worst = useVariance
+    ? leaders(varianceRows, "min")
+    : worstRankingColumn ? leaders(validNumericRows(data, worstRankingColumn), "min") : [];
+
+  if (!best.length && !worst.length) {
     return {
       title: SUMMARY_TITLE,
       paragraphs: ["Não há valores numéricos disponíveis para comparar os centros de custo."],
@@ -411,8 +417,13 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
     };
   }
 
-  const bestValue = useVariance && varianceColumn && best ? `, com variação de ${formatBRL(numberValue(best, varianceColumn))}` : "";
-  const worstValue = useVariance && varianceColumn && worst ? `, com variação de ${formatBRL(numberValue(worst, varianceColumn))}` : "";
+  function highlight(items: ReturnType<typeof validNumericRows>, kind: "Melhor" | "Pior") {
+    if (!items.length) return null;
+    const label = items.length === 1 ? `${kind} centro de custo` : `${kind === "Melhor" ? "Melhores" : "Piores"} centros de custo (empate)`;
+    const names = items.map((item) => text(item.row, costCenterColumn)).join(", ");
+    const variance = useVariance ? `, com variação de ${formatBRL(items[0].value)}` : "";
+    return `${label}: ${names}${variance}.`;
+  }
 
   return {
     title: SUMMARY_TITLE,
@@ -420,10 +431,8 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
       "A leitura de centros de custo compara os desempenhos disponíveis no resultado carregado.",
       "Os destaques abaixo usam métricas e rankings explícitos da tabela, sem inferir causa de negócio."
     ],
-    highlights: [
-      best ? `Melhor centro de custo: ${text(best, costCenterColumn)}${bestValue}.` : null,
-      worst ? `Pior centro de custo: ${text(worst, costCenterColumn)}${worstValue}.` : null
-    ].filter((highlight): highlight is string => Boolean(highlight))
+    highlights: [highlight(best, "Melhor"), highlight(worst, "Pior")]
+      .filter((item): item is string => Boolean(item))
   };
 }
 
