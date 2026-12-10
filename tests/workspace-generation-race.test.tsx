@@ -67,6 +67,53 @@ afterEach(() => {
 });
 
 describe("pending SQL generation and workspace changes", () => {
+  it.each(["success", "failure"] as const)(
+    "waits for generation %s before loading a manual result",
+    async (outcome) => {
+      const request = deferred<Response>();
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+        switch (String(input)) {
+          case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+          case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+            can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+          } }));
+          case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+          case "/api/generate-sql": return request.promise;
+          default: throw new Error(`Unexpected fetch: ${String(input)}`);
+        }
+      }));
+
+      await act(async () => { root.render(<Home />); });
+      setQuestion("Pergunta nova");
+      click("Gerar SQL");
+      click("Colar retorno Watson");
+      const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      const json = JSON.stringify({ query_id: "manual-current", columns: ["valor"], data: [{ valor: 42 }] });
+      act(() => {
+        setter.call(textarea, json);
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const loadButton = Array.from(container.querySelectorAll("button"))
+        .find((item) => item.textContent?.trim() === "Carregar Resultado")!;
+      expect(loadButton.disabled).toBe(true);
+      expect(container.textContent).toContain("Aguarde a geração da SQL terminar");
+      act(() => loadButton.click());
+      expect(Array.from(container.querySelectorAll("p")).some((item) => item.textContent === "Query ID")).toBe(false);
+
+      await act(async () => {
+        if (outcome === "success") request.resolve(generation("SELECT current"));
+        else request.reject(new Error("geração falhou"));
+        await request.promise.catch(() => undefined);
+      });
+      expect(textarea.value).toBe(json);
+      expect(loadButton.disabled).toBe(false);
+      click("Carregar Resultado");
+      const queryLabel = Array.from(container.querySelectorAll("p")).find((item) => item.textContent === "Query ID");
+      expect(queryLabel?.parentElement?.textContent).toContain("manual-current");
+    }
+  );
+
   it.each(["clear", "history"] as const)("ignores a previous response after %s and accepts a new generation", async (action) => {
     const oldRequest = deferred<Response>();
     const newRequest = deferred<Response>();

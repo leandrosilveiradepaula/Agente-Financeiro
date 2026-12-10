@@ -993,6 +993,9 @@ export default function Home() {
   }
 
   function loadManualWatsonResult() {
+    // A pending generation would otherwise clear or misattribute this result.
+    if (generation.isLoading) return;
+
     // A manual load replaces any automatic result still in flight.
     executionRequestRef.current += 1;
     const nextExecution = resolveManualWatsonExecution(manualWatsonJson);
@@ -1445,6 +1448,7 @@ export default function Home() {
                     onValueChange={setManualWatsonJson}
                     onLoadResult={loadManualWatsonResult}
                     onClearJson={clearManualJson}
+                    generationInProgress={generation.isLoading}
                   />
                 </div>
               )}
