@@ -96,12 +96,16 @@ export function createExecutiveReportMarkdownFilename(queryId?: string, date = n
 export function downloadMarkdownFile(markdown: string, filename: string) {
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  let link: HTMLAnchorElement | undefined;
 
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  try {
+    link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link?.remove();
+    URL.revokeObjectURL(url);
+  }
 }
