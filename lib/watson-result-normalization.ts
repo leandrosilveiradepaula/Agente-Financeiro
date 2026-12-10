@@ -23,6 +23,11 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
+function asRowCount(value: unknown): number | null {
+  const parsed = asNumber(value);
+  return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
 function isResultRow(value: unknown): value is ResultRow {
   if (!isRecord(value)) {
     return false;
@@ -118,10 +123,10 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const inferredColumns = columnsFromPayload.length ? [] : inferColumns(data);
   const columns = columnsFromPayload.length ? columnsFromPayload : inferredColumns;
   const rowCount =
-    asNumber(record.row_count) ??
-    asNumber(record.rowCount) ??
-    asNumber(result.row_count) ??
-    asNumber(result.rowCount) ??
+    asRowCount(record.row_count) ??
+    asRowCount(record.rowCount) ??
+    asRowCount(result.row_count) ??
+    asRowCount(result.rowCount) ??
     data.length;
   const outerErrorMessage = readErrorMessage(record);
   const nestedErrorMessage = readErrorMessage(result);
