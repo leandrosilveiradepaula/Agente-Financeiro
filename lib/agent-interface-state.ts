@@ -94,6 +94,12 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "Formato inesperado no retorno do Watson." };
   }
 
+  // A total count cannot be smaller than the rows actually supplied, even
+  // when the result is truncated. Do not present contradictory metadata.
+  if (normalized.data.length && normalized.row_count < normalized.data.length) {
+    return { ...initialState, error: "A quantidade de linhas informada é menor que os dados recebidos." };
+  }
+
   // An explicit, complete zero-row result with a schema is a valid query result.
   // Missing rows or contradictory metadata must not be presented as an empty result.
   if (!normalized.data.length && !(

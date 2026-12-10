@@ -131,6 +131,28 @@ describe("manual Watson execution", () => {
     expect(result.error).toBe("Nenhum dado encontrado no retorno.");
   });
 
+  it.each([
+    { rows: [{ marca: "A" }], row_count: 0 },
+    { result: { data: [{ marca: "A" }, { marca: "B" }], rowCount: "1", truncated: true } }
+  ])("rejects a reported count smaller than the supplied rows: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("A quantidade de linhas informada é menor que os dados recebidos.");
+  });
+
+  it.each([
+    { payload: { rows: [{ marca: "A" }, { marca: "B" }] }, rows: [{ marca: "A" }, { marca: "B" }], count: 2 },
+    { payload: { rows: [{ marca: "A" }, { marca: "B" }], row_count: 2 }, rows: [{ marca: "A" }, { marca: "B" }], count: 2 },
+    { payload: { result: { rows: [{ marca: "A" }], rowCount: 3, truncated: true } }, rows: [{ marca: "A" }], count: 3 }
+  ])("accepts consistent or larger counts without changing the rows: $payload", ({ payload, rows, count }) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual(rows);
+    expect(result.response?.row_count).toBe(count);
+  });
+
   it("does not load an empty result reported as a failure", () => {
     const result = resolveManualWatsonExecution(JSON.stringify({
       success: false, columns: ["marca"], rows: [], error_message: "Falha na consulta"
