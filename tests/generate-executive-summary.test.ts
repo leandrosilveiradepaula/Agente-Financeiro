@@ -99,6 +99,25 @@ describe("generateExecutiveSummary", () => {
     expect(summary.paragraphs[0]).toContain(`equivalente a ${expected}.`);
   });
 
+  it.each(["R$ 50,00", "-R$ 0,50", "(R$ 1.234,56)"])(
+    "does not report a currency amount as a budget variance percentage (%s)",
+    (percentage) => {
+      const summary = generateExecutiveSummary({
+        columns: varianceColumns,
+        data: [{
+          grupo_dre: "Receita",
+          realizado_rs: 150,
+          orcado_rs: 100,
+          variancia_rs: 50,
+          variancia_perc: percentage
+        }]
+      });
+
+      expect(normalizeText(summary.paragraphs[0])).toContain("com variação de R$ 50,00.");
+      expect(summary.paragraphs[0]).not.toContain("equivalente a");
+    }
+  );
+
   it.each([null, "", "indisponível"])(
     "omits an unavailable budget variance percentage (%j)",
     (percentage) => {
