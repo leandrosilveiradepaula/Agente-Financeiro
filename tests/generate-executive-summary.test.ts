@@ -655,6 +655,37 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it.each([
+    ["margem_perc_rol", 0.5, "50,00%"],
+    ["taxa_perc_rol", "0,50%", "0,50%"],
+    ["taxa_perc_rol", -0.1, "-10,00%"]
+  ] as const)("formats the embedded percentage column %s for a ranking leader", (column, metric, expected) => {
+    const prefix = column.split("_")[0];
+    const ranking = `ranking_${prefix}`;
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", ranking, column],
+      data: [
+        { entidade: "Alfa", [ranking]: 1, [column]: metric },
+        { entidade: "Beta", [ranking]: 2, [column]: 20 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      `${ranking}: liderança na posição 1 para Alfa, com ${column} de ${expected}.`
+    ]);
+  });
+
+  it("does not interpret a partial perc token as a percentage", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_margem", "margem_percurso"],
+      data: [{ entidade: "Alfa", ranking_margem: 1, margem_percurso: 0.5 }]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_margem: liderança na posição 1 para Alfa, com margem_percurso de 0,5."
+    ]);
+  });
+
   it("does not treat other ranking positions as financial metrics", () => {
     const data = [
       { entidade: "Alfa", ranking_receita: 1, ranking_receita_anual: 3, receita_rs: 250 },
