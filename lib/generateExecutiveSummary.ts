@@ -527,7 +527,8 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
   ));
   const highlights = rankingColumns.map((rankingColumn) => {
     const numericRows = validNumericRows(data, rankingColumn);
-    const bestRank = Math.min(...numericRows.map((item) => item.value));
+    // Avoid spreading an unbounded manual result into function arguments.
+    const bestRank = numericRows.reduce((best, item) => Math.min(best, item.value), Infinity);
     const leaders = numericRows.filter((item) => item.value === bestRank);
     const labels = leaders.map((item) => text(item.row, dimensionColumn, `linha ${item.index + 1}`));
     const metricColumn = relatedMetricColumn(rankingColumn, columns, data);
