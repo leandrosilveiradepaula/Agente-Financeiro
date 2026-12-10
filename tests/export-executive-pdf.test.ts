@@ -4,7 +4,8 @@ import { exportExecutivePdf } from "@/lib/exportExecutivePdf";
 const mocks = vi.hoisted(() => ({
   autoTable: vi.fn(),
   save: vi.fn(),
-  texts: [] as Array<{ text: string | string[]; y: number; page: number }>
+  texts: [] as Array<{ text: string | string[]; y: number; page: number }>,
+  cards: [] as Array<{ y: number; height: number; page: number }>
 }));
 
 vi.mock("jspdf-autotable", () => ({
@@ -33,7 +34,9 @@ vi.mock("jspdf", () => ({
     setLineWidth = vi.fn();
     line = vi.fn();
     splitTextToSize = (text: string) => text.split("\n");
-    roundedRect = vi.fn();
+    roundedRect = vi.fn((_x: number, y: number, _width: number, height: number) => {
+      mocks.cards.push({ y, height, page: this.page });
+    });
     addPage = vi.fn(() => { this.page += 1; });
     getNumberOfPages = () => this.page;
     setPage = vi.fn((page: number) => { this.page = page; });
@@ -46,6 +49,7 @@ describe("exportExecutivePdf", () => {
     mocks.autoTable.mockClear();
     mocks.save.mockClear();
     mocks.texts.length = 0;
+    mocks.cards.length = 0;
   });
 
   it.each(["question", "paragraph"] as const)("paginates a long %s without losing lines", (field) => {
@@ -72,6 +76,36 @@ describe("exportExecutivePdf", () => {
     const nextTitle = mocks.texts.find((entry) => entry.text === (field === "question" ? "Resumo executivo" : "Tabela resumida"));
     expect(nextTitle).toBeDefined();
     expect(nextTitle!.page > lastLine.page || (nextTitle!.page === lastLine.page && nextTitle!.y > lastLine.y)).toBe(true);
+  });
+
+  it.each(["highlights", "warnings"] as const)("paginates a long %s card without losing lines or covering the footer", (field) => {
+    const lines = Array.from({ length: 120 }, (_, index) => `linha ${index}`);
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: [],
+      data: [],
+      metadata: {},
+      executiveSummary: {
+        title: "Resumo executivo",
+        paragraphs: [],
+        highlights: field === "highlights" ? [lines.join("\n")] : [],
+        warnings: field === "warnings" ? [lines.join("\n")] : []
+      },
+      settings: { pdfMaxRows: 10, pdfMaxColumns: 8, pdfIncludeSql: false, pdfMaxSqlLines: 20 }
+    });
+
+    const cardTexts = mocks.texts.filter((entry) => Array.isArray(entry.text));
+    expect(cardTexts.flatMap((entry) => entry.text)).toEqual(
+      field === "highlights" ? [`1. ${lines[0]}`, ...lines.slice(1)] : lines
+    );
+    expect(new Set(cardTexts.map((entry) => entry.page)).size).toBeGreaterThan(1);
+    expect(mocks.cards).toHaveLength(cardTexts.length);
+    expect(mocks.cards.every((card) => card.y >= 22 && card.y + card.height <= 277)).toBe(true);
+    const lastCard = mocks.cards[mocks.cards.length - 1];
+    const tableTitle = mocks.texts.find((entry) => entry.text === "Tabela resumida")!;
+    expect(tableTitle.page > lastCard.page ||
+      (tableTitle.page === lastCard.page && tableTitle.y > lastCard.y + lastCard.height)).toBe(true);
   });
 
   it("preserves explicit percentages while formatting numeric ratios in the PDF table", () => {
