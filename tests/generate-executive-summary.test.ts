@@ -728,6 +728,23 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("uses another available category when a ranking leader lacks the preferred label", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "entidade", "setor", "ranking_geral"],
+      data: [
+        { marca: null, entidade: "Alfa", setor: "Vendas", ranking_geral: 1 },
+        { marca: "Beta", entidade: "B", setor: "Financeiro", ranking_geral: 1 },
+        { marca: "", entidade: "", setor: "Compras", ranking_geral: 1 },
+        { marca: null, entidade: null, setor: null, ranking_geral: 1 },
+        { marca: "Outro", entidade: "C", setor: "TI", ranking_geral: 2 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_geral: liderança na posição 1 para Alfa, Beta, Compras, linha 4."
+    ]);
+  });
+
   it("uses row numbers when only a category-like ranking column is available", () => {
     const summary = generateExecutiveSummary({
       columns: ["ranking_categoria"],
