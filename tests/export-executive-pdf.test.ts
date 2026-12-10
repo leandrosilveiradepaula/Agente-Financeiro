@@ -135,6 +135,29 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("formats columns named with a percent sign consistently with the result table", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["Margem %", "valor"],
+      data: [
+        { "Margem %": 0.5, valor: 0.5 },
+        { "Margem %": "0,50%", valor: 12 },
+        { "Margem %": -0.25, valor: null },
+        { "Margem %": "indisponível", valor: 0 }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["50,00%", "0,5"],
+      ["0,50%", "12"],
+      ["-25,00%", ""],
+      ["indisponível", "0"]
+    ]);
+  });
+
   it("formats the percentual_variacao alias as percentages in the PDF table", () => {
     exportExecutivePdf({
       question: "Pergunta",
