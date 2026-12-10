@@ -141,11 +141,11 @@ function validNumericRows(data: ResultRow[], column: string) {
 }
 
 function validRankingRows(data: ResultRow[], column: string) {
-  // Monetary and percentage values can be parsed as numbers, but they are not
-  // ranking positions and must not determine a leader.
-  return validNumericRows(data, column).filter(({ row }) => {
+  // Ranking positions are positive integers, not financial values or arbitrary numbers.
+  return validNumericRows(data, column).filter(({ row, value: position }) => {
     const rawValue = value(row, column);
-    return !hasExplicitReportCurrency(rawValue) && !hasExplicitReportPercent(rawValue);
+    return Number.isSafeInteger(position) && position > 0 &&
+      !hasExplicitReportCurrency(rawValue) && !hasExplicitReportPercent(rawValue);
   });
 }
 
