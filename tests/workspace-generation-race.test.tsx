@@ -129,3 +129,133 @@ describe("pending SQL generation and workspace changes", () => {
     expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta em linguagem natural"]')?.value).toBe("");
   });
 });
+
+describe("pending Watson execution and workspace changes", () => {
+  it.each(["clear", "history", "generation", "manual"] as const)(
+    "ignores an obsolete result after %s",
+    async (action) => {
+      const oldRequest = deferred<Response>();
+      let generationCount = 0;
+      vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+        switch (String(input)) {
+          case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+          case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+            can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+          } }));
+          case "/api/history/runs": return Promise.resolve(response({ items: [historyItem] }));
+          case "/api/generate-sql": return Promise.resolve(generation(++generationCount === 1 ? "SELECT old" : "SELECT new"));
+          case "/api/execute-watson": return oldRequest.promise;
+          default: throw new Error(`Unexpected fetch: ${String(input)}`);
+        }
+      }));
+
+      await act(async () => { root.render(<Home />); });
+      setQuestion("Pergunta antiga");
+      await act(async () => { click("Gerar SQL"); });
+      // The result-mode tab has the same label as the execution button.
+      const execute = Array.from(container.querySelectorAll("button"))
+        .filter((item) => item.textContent?.trim() === "Executar no Watson").at(-1)!;
+      expect(execute.disabled).toBe(false);
+      act(() => execute.click());
+      expect(container.textContent).toContain("Executando...");
+
+      if (action === "clear") click("Limpar");
+      if (action === "history") click("Recarregar");
+      if (action === "generation") {
+        setQuestion("Pergunta nova");
+        await act(async () => { click("Gerar SQL"); });
+        expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT new");
+      }
+      if (action === "manual") {
+        click("Colar retorno Watson");
+        const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+        act(() => {
+          setter.call(textarea, JSON.stringify({ query_id: "manual-current", columns: ["valor"], data: [] }));
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        click("Carregar Resultado");
+        expect(container.textContent).toContain("manual-current");
+      }
+
+      const historyBefore = window.localStorage.getItem("ducklake:query-history:user-1");
+      await act(async () => {
+        oldRequest.resolve(response({ success: true, query_id: "obsolete-result", columns: ["valor"], data: [{ valor: 42 }], row_count: 1 }));
+        await oldRequest.promise;
+      });
+      expect(container.textContent).not.toContain("obsolete-result");
+      expect(window.localStorage.getItem("ducklake:query-history:user-1")).toBe(historyBefore);
+      if (action === "manual") expect(container.textContent).toContain("manual-current");
+      if (action === "generation") expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT new");
+    }
+  );
+
+  it("keeps a newer execution loading until its own result arrives", async () => {
+    const oldRequest = deferred<Response>();
+    const newRequest = deferred<Response>();
+    let executionCount = 0;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT current"));
+        case "/api/execute-watson": return ++executionCount === 1 ? oldRequest.promise : newRequest.promise;
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+    const execute = () => {
+      const button = Array.from(container.querySelectorAll("button"))
+        .filter((item) => item.textContent?.trim() === "Executar no Watson").at(-1)!;
+      expect(button.disabled).toBe(false);
+      act(() => button.click());
+    };
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta antiga");
+    await act(async () => { click("Gerar SQL"); });
+    execute();
+    setQuestion("Pergunta nova");
+    await act(async () => { click("Gerar SQL"); });
+    execute();
+    await act(async () => {
+      oldRequest.resolve(response({ success: true, query_id: "obsolete-result", columns: [], data: [] }));
+      await oldRequest.promise;
+    });
+    expect(container.textContent).toContain("Executando...");
+    expect(container.textContent).not.toContain("obsolete-result");
+    await act(async () => {
+      newRequest.resolve(response({ success: true, query_id: "current-result", columns: [], data: [], row_count: 0 }));
+      await newRequest.promise;
+    });
+    expect(container.textContent).toContain("current-result");
+    expect(container.textContent).not.toContain("Executando...");
+  });
+
+  it("ignores a rejected old execution after clearing", async () => {
+    const oldRequest = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT old"));
+        case "/api/execute-watson": return oldRequest.promise;
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta antiga");
+    await act(async () => { click("Gerar SQL"); });
+    const execute = Array.from(container.querySelectorAll("button"))
+      .filter((item) => item.textContent?.trim() === "Executar no Watson").at(-1)!;
+    act(() => execute.click());
+    click("Limpar");
+    await act(async () => { oldRequest.reject(new Error("erro obsoleto")); await oldRequest.promise.catch(() => undefined); });
+    expect(container.textContent).not.toContain("Execução automática ainda não configurada");
+    expect(container.textContent).not.toContain("erro obsoleto");
+  });
+});

@@ -252,6 +252,7 @@ export default function Home() {
     useState<ExecutiveSummaryState | null>(null);
   const [useSqlCache, setUseSqlCache] = useState(false);
   const generationRequestRef = useRef(0);
+  const executionRequestRef = useRef(0);
 
   const canGenerateSqlByPolicy = Boolean(accountPolicy?.can_generate_sql);
   const canExecuteSqlByPolicy = Boolean(accountPolicy?.can_execute_sql);
@@ -588,8 +589,9 @@ export default function Home() {
   }
 
   function loadHistoryItem(item: QueryHistoryItem) {
-    // A pending generation belongs to the previous workspace, not this history item.
+    // Pending requests belong to the previous workspace, not this history item.
     generationRequestRef.current += 1;
+    executionRequestRef.current += 1;
     const safeSql = canViewSqlByPolicy ? item.sql : "";
     setQuestion(item.pergunta);
     setSql(safeSql);
@@ -692,8 +694,9 @@ export default function Home() {
   }
 
   function clearWorkspace() {
-    // Ignore responses (including errors) from a generation started before the reset.
+    // Ignore responses (including errors) from requests started before the reset.
     generationRequestRef.current += 1;
+    executionRequestRef.current += 1;
     setQuestion("");
     setSql("");
     setGeneration({
@@ -791,6 +794,7 @@ export default function Home() {
 
     const requestId = generationRequestRef.current + 1;
     generationRequestRef.current = requestId;
+    executionRequestRef.current += 1;
 
     const resetState = createNewSqlGenerationResetState();
     setSql(resetState.sql);
@@ -888,6 +892,7 @@ export default function Home() {
       return;
     }
 
+    const requestId = ++executionRequestRef.current;
     setExecution({
       response: null,
       isLoading: true,
@@ -912,6 +917,10 @@ export default function Home() {
       });
 
       const data = (await response.json()) as ExecuteWatsonResponse;
+
+      if (!isLatestInterfaceRequest(requestId, executionRequestRef.current)) {
+        return;
+      }
 
       if (!response.ok) {
         const message = (data as ExecuteWatsonResponse & { message?: string }).message;
@@ -958,6 +967,10 @@ export default function Home() {
         })
       );
     } catch (error) {
+      if (!isLatestInterfaceRequest(requestId, executionRequestRef.current)) {
+        return;
+      }
+
       if (error instanceof Error && error.message.startsWith("Seu perfil")) {
         setExecution({
           response: null,
@@ -980,6 +993,8 @@ export default function Home() {
   }
 
   function loadManualWatsonResult() {
+    // A manual load replaces any automatic result still in flight.
+    executionRequestRef.current += 1;
     const nextExecution = resolveManualWatsonExecution(manualWatsonJson);
     setExecution(nextExecution);
 
