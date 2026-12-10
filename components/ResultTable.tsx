@@ -2,7 +2,7 @@
 
 import { Download, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { formatCellValue, isNumericDisplayColumn } from "@/lib/number-formatting";
+import { formatCellValue, isNumericDisplayColumn, isPercentageDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
 import { csvFilename } from "@/lib/csv-filename";
 import type { ResultRow } from "@/lib/types";
 
@@ -84,7 +84,7 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
   }
 }
 
-function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "ascending" | "descending") {
+function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "ascending" | "descending", column: string) {
   // Missing values remain last regardless of direction.
   if (a == null || b == null) {
     return a == null ? (b == null ? 0 : 1) : -1;
@@ -95,7 +95,11 @@ function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "a
   let comparison: number;
 
   if (aIsNumber && bIsNumber) {
-    comparison = a < b ? -1 : a > b ? 1 : 0;
+    // Sort percentages in the same units used to render them. For example,
+    // 0.9 is displayed as 90%, while 2 is displayed as 2%.
+    const aValue = isPercentageDisplayColumn(column) ? toPercentagePoints(a) : a;
+    const bValue = isPercentageDisplayColumn(column) ? toPercentagePoints(b) : b;
+    comparison = aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
   } else if (aIsNumber !== bIsNumber) {
     // Keep numeric and text values in separate groups rather than coercing text.
     comparison = aIsNumber ? -1 : 1;
@@ -139,7 +143,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
     return filteredData
       .map((row, index) => ({ row, index }))
       .sort((a, b) =>
-        compareValues(a.row[activeSort.column], b.row[activeSort.column], activeSort.direction) ||
+        compareValues(a.row[activeSort.column], b.row[activeSort.column], activeSort.direction, activeSort.column) ||
         a.index - b.index
       )
       .map(({ row }) => row);
