@@ -211,3 +211,83 @@ describe("interactive result analysis", () => {
     expect(await blob.text()).toBe("'=cabecalho;texto;numero\n'-formula;\"linha\ncom aspas \"\" e ;\";-12.5\n\"'\rtexto\";'@cmd;3");
   });
 });
+
+describe("pagination and column selection", () => {
+  function button(view: HTMLElement, name: string) {
+    return Array.from(view.querySelectorAll("button")).find(
+      (item) => item.getAttribute("aria-label") === name || item.textContent?.trim() === name
+    )!;
+  }
+
+  function click(element: HTMLElement) {
+    act(() => element.click());
+  }
+
+  function filter(view: HTMLElement, value: string) {
+    const input = view.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  function pageSize(view: HTMLElement, value: string) {
+    const select = view.querySelector("select")!;
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  it("sorts and filters before paging, resets and clamps the page, and exports all matches", async () => {
+    const columns = ["nome", "numero", "nota"];
+    const rows = Array.from({ length: 24 }, (_, index) => ({
+      nome: index < 22 ? `grupo ${index}` : `outro ${index}`,
+      numero: 23 - index - 12.5,
+      nota: index === 0 ? "=formula" : "normal"
+    }));
+    const snapshot = JSON.stringify(rows);
+    const view = render(<ResultTable columns={columns} data={rows} />);
+    expect(view.querySelectorAll("tbody tr")).toHaveLength(24);
+    pageSize(view, "10");
+    click(button(view, "Ordenar por numero"));
+    expect(view.querySelector("tbody tr td")?.textContent).toBe("outro 23");
+    click(button(view, "Próxima página"));
+    expect(view.textContent).toContain("Página 2 de 3; linhas 11–20 de 24 filtradas");
+    filter(view, "grupo");
+    expect(view.textContent).toContain("Página 1 de 3; linhas 1–10 de 22 filtradas");
+    expect(view.querySelector("tbody tr td")?.textContent).toBe("grupo 21");
+    click(button(view, "Próxima página"));
+    click(button(view, "Exportar linhas visíveis (CSV)"));
+    const filtered = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(filtered.split("\n")).toHaveLength(23);
+    expect(filtered).toContain("grupo 0;10.5;'=formula");
+    expect(filtered).not.toContain("outro 23");
+    click(button(view, "Exportar CSV"));
+    const full = await (vi.mocked(URL.createObjectURL).mock.calls[1][0] as Blob).text();
+    expect(full).toBe([columns.join(";"), ...rows.map((row) => `${row.nome};${row.numero};${row.nota}`)].join("\n"));
+    expect(JSON.stringify(rows)).toBe(snapshot);
+    click(button(view, "Próxima página"));
+    act(() => root!.render(<ResultTable columns={columns} data={rows.slice(0, 11)} />));
+    expect(view.textContent).toContain("Página 2 de 2; linhas 11–11 de 11 filtradas");
+    expect(button(view, "Próxima página").disabled).toBe(true);
+    filter(view, "inexistente");
+    expect(view.textContent).toContain("Página 1 de 1; linhas 0–0 de 0 filtradas");
+    expect(button(view, "Exportar linhas visíveis (CSV)").disabled).toBe(true);
+  });
+
+  it("keeps one column, restores original order, and filters hidden columns", () => {
+    const view = render(<ResultTable columns={["nome", "valor", "nota"]} data={[{ nome: "A", valor: 1, nota: "segredo" }]} />);
+    const boxes = Array.from(view.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    click(boxes[0]);
+    click(boxes[1]);
+    expect(boxes[2].disabled).toBe(true);
+    expect(Array.from(view.querySelectorAll("th"), (header) => header.textContent)).toEqual(["nota"]);
+    filter(view, "A");
+    expect(view.querySelector("tbody")?.textContent).toContain("segredo");
+    click(button(view, "Restaurar colunas padrão"));
+    expect(Array.from(view.querySelectorAll("th"), (header) => header.textContent)).toEqual(["nome", "valor", "nota"]);
+    expect(boxes.every((box) => box.checked)).toBe(true);
+  });
+});
