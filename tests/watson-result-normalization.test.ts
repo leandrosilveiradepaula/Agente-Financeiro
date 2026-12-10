@@ -162,6 +162,40 @@ describe("normalizeWatsonResult", () => {
     expect(result.inferred_columns).toBe(false);
   });
 
+  it("falls back to nested columns when outer column names are blank", () => {
+    const rows = [{ marca: "A", valor: 25 }];
+    const result = normalizeWatsonResult({
+      columns: ["", " \t", null],
+      result: { columns: ["valor", "marca"], rows }
+    });
+
+    expect(result.columns).toEqual(["valor", "marca"]);
+    expect(result.data).toEqual(rows);
+    expect(result.inferred_columns).toBe(false);
+  });
+
+  it("infers columns when both column lists contain only blank names", () => {
+    const rows = [{ marca: "A", valor: 25 }];
+    const result = normalizeWatsonResult({
+      columns: ["  "],
+      result: { columns: ["", "\t"], rows }
+    });
+
+    expect(result.columns).toEqual(["marca", "valor"]);
+    expect(result.data).toEqual(rows);
+    expect(result.inferred_columns).toBe(true);
+  });
+
+  it("discards blank names while preserving valid explicit column names and order", () => {
+    const result = normalizeWatsonResult({
+      columns: ["", " valor ", "\t", "marca"],
+      rows: [{ " valor ": 25, marca: "A" }]
+    });
+
+    expect(result.columns).toEqual([" valor ", "marca"]);
+    expect(result.inferred_columns).toBe(false);
+  });
+
   it("gives explicit outer columns precedence over nested columns", () => {
     const result = normalizeWatsonResult({
       columns: ["marca"],
