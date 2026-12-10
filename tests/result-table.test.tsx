@@ -113,6 +113,25 @@ describe("ResultTable", () => {
     }
   );
 
+  it("does not round fractional ranking values into valid positions", () => {
+    const view = render(
+      <ResultTable
+        columns={["ranking_geral"]}
+        data={[
+          { ranking_geral: 0.6 },
+          { ranking_geral: 1.234 },
+          { ranking_geral: 1 },
+          { ranking_geral: "0,60" }
+        ]}
+      />
+    );
+
+    const cells = Array.from(view.querySelectorAll("tbody td"));
+    expect(cells.map((cell) => cell.textContent)).toEqual(["0.6", "1.234", "1", "0,60"]);
+    expect(cells[0].querySelector("span")?.className).not.toContain("bg-emerald-50");
+    expect(cells[2].querySelector("span")?.className).toContain("bg-emerald-50");
+  });
+
   it("renders all result rows and exports the complete dataset to CSV", async () => {
     const view = render(
       <ResultTable

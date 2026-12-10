@@ -50,7 +50,8 @@ export function formatCellValue(column: string, value: unknown): string {
   }
 
   if (normalizedColumn.includes("ranking")) {
-    return formatNumber(Math.round(value));
+    // Do not turn an invalid fractional position into a different rank.
+    return Number.isSafeInteger(value) && value > 0 ? formatNumber(value) : String(value);
   }
 
   return formatNumber(value);
