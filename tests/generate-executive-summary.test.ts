@@ -619,6 +619,46 @@ describe("generateExecutiveSummary", () => {
     }
   );
 
+  it("uses the category rather than a ranking column with a category-like name", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["ranking_categoria", "categoria"],
+      data: [
+        { ranking_categoria: 2, categoria: "Alimentos" },
+        { ranking_categoria: 1, categoria: "Serviços" },
+        { ranking_categoria: 1, categoria: "Produtos" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_categoria: liderança na posição 1 para Serviços, Produtos."
+    ]);
+  });
+
+  it("uses row numbers when only a category-like ranking column is available", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["ranking_categoria"],
+      data: [{ ranking_categoria: 2 }, { ranking_categoria: 1 }]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_categoria: liderança na posição 1 para linha 2."
+    ]);
+  });
+
+  it("retains textual classification columns as ranking labels", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["ranking_categoria", "classificacao_categoria"],
+      data: [
+        { ranking_categoria: 1, classificacao_categoria: "Serviços" },
+        { ranking_categoria: 2, classificacao_categoria: "Produtos" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_categoria: liderança na posição 1 para Serviços."
+    ]);
+  });
+
   it("handles ties at the best ranking position", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_geral"],
