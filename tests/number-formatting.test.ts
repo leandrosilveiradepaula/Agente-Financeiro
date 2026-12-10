@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toPercentagePoints } from "@/lib/number-formatting";
+import { formatCellValue, isPercentageDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
 
 describe("toPercentagePoints", () => {
   it("converts decimal ratios without introducing comparison errors", () => {
@@ -14,5 +14,23 @@ describe("toPercentagePoints", () => {
     expect(toPercentagePoints(29)).toBe(29);
     expect(toPercentagePoints(0)).toBe(0);
     expect(toPercentagePoints(-0)).toBe(-0);
+  });
+});
+
+describe("ranking display", () => {
+  it.each(["ranking_por_perc_rol", "RANKING_POR_VALOR_RS", "ranking_%"])(
+    "treats %s as positions rather than the ranked metric",
+    (column) => {
+      expect(isPercentageDisplayColumn(column)).toBe(false);
+      expect(formatCellValue(column, 1)).toBe("1");
+      expect(formatCellValue(column, 2)).toBe("2");
+      expect(formatCellValue(column, 0.5)).toBe("0.5");
+    }
+  );
+
+  it("still formats non-ranking percentage and currency columns normally", () => {
+    expect(formatCellValue("resultado_perc_rol", 0.5)).toBe("50,00%");
+    expect(formatCellValue("valor_rs", 2)).toMatch(/2,00/);
+    expect(isPercentageDisplayColumn("resultado_perc_rol")).toBe(true);
   });
 });

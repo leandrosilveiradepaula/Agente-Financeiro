@@ -35,8 +35,9 @@ export function formatNumber(value: number): string {
 
 export function isPercentageDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
-  // Currency formatting takes precedence when a name matches both conventions.
-  return !normalizedColumn.endsWith("_rs") &&
+  // Rankings are positions even when named after a percentage or currency metric.
+  // Currency formatting takes precedence over percentages for other columns.
+  return !normalizedColumn.includes("ranking") && !normalizedColumn.endsWith("_rs") &&
     (normalizedColumn.includes("perc") || normalizedColumn.includes("%"));
 }
 
@@ -55,17 +56,17 @@ export function formatCellValue(column: string, value: unknown): string {
 
   const normalizedColumn = column.toLowerCase();
 
+  if (normalizedColumn.includes("ranking")) {
+    // Do not turn an invalid fractional position into a different rank.
+    return Number.isSafeInteger(value) && value > 0 ? formatNumber(value) : String(value);
+  }
+
   if (normalizedColumn.endsWith("_rs")) {
     return formatBRL(value);
   }
 
   if (isPercentageDisplayColumn(column)) {
     return formatPercent(value);
-  }
-
-  if (normalizedColumn.includes("ranking")) {
-    // Do not turn an invalid fractional position into a different rank.
-    return Number.isSafeInteger(value) && value > 0 ? formatNumber(value) : String(value);
   }
 
   return formatNumber(value);
