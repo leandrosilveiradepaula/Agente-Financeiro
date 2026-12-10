@@ -47,16 +47,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function hasDiscardedManualRows(raw: unknown, retainedCount: number): boolean {
+function manualRowSource(raw: unknown): unknown[] | undefined {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record: Record<string, unknown> =
     isRecord(payload) ? payload : {};
   const nested = record.result;
   const result: Record<string, unknown> =
     isRecord(nested) ? nested : {};
-  const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
 
-  return Array.isArray(rowSource) && rowSource.length !== retainedCount;
+  return [record.data, record.rows, result.data, result.rows].find(Array.isArray);
 }
 
 export function resolveManualWatsonExecution(json: string): ExecutionStateSnapshot {
@@ -84,8 +83,10 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     };
   }
 
+  const rowSource = manualRowSource(raw);
+
   if (
-    hasDiscardedManualRows(raw, normalized.data.length) ||
+    (rowSource && rowSource.length !== normalized.data.length) ||
     normalized.data.some((row) =>
       Object.values(row).some((value) => typeof value === "number" && !Number.isFinite(value))
     )
@@ -93,7 +94,11 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "Formato inesperado no retorno do Watson." };
   }
 
-  if (!normalized.data.length) {
+  // An explicit, complete zero-row result with a schema is a valid query result.
+  // Missing rows or contradictory metadata must not be presented as an empty result.
+  if (!normalized.data.length && !(
+    rowSource && normalized.columns.length && normalized.row_count === 0 && !normalized.truncated
+  )) {
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
   }
 
