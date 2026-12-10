@@ -211,6 +211,38 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it.each(["rank_valor_rs", "posição_por_valor_rs", "classificação_valor_rs", "RANK-VALOR-RS", "rank_perc_rol"])(
+    "formats the position alias %s as a ranking in the PDF",
+    (column) => {
+      exportExecutivePdf({
+        question: "Pergunta",
+        sql: "",
+        columns: [column],
+        data: [1, 2, 0.1234, "0,60", "R$ 1,00", "1%", null].map((value) => ({ [column]: value })),
+        metadata: {},
+        executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+      });
+
+      expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+        ["1"], ["2"], ["0.1234"], ["0,60"], ["R$ 1,00"], ["1%"], [""]
+      ]);
+    }
+  );
+
+  it("does not mistake embedded position words for ranking columns in the PDF", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["composicao_perc", "valor_rs"],
+      data: [{ composicao_perc: 0.5, valor_rs: 1 }],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body[0][0]).toBe("50,00%");
+    expect(mocks.autoTable.mock.calls[1][1].body[0][1]).toMatch(/R\$\s*1,00/);
+  });
+
   it("does not turn explicit percentages in monetary columns into currency", () => {
     exportExecutivePdf({
       question: "Pergunta",
