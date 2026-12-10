@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildExecutiveReportMarkdown } from "@/lib/executive-report-markdown";
+import {
+  buildExecutiveReportMarkdown,
+  createExecutiveReportMarkdownFilename,
+  sanitizeReportFilenamePart
+} from "@/lib/executive-report-markdown";
 
 const base = {
   question: "Receita?",
@@ -27,5 +31,27 @@ describe("buildExecutiveReportMarkdown SQL fence", () => {
     expect(report).not.toContain("## SQL");
     expect(report).not.toContain("SELECT '```'");
     expect(report).toContain("## Observação");
+  });
+});
+
+describe("executive report Markdown filename", () => {
+  const date = new Date(2025, 0, 2, 3, 4);
+
+  it("retains ordinary query IDs and the fallback for empty IDs", () => {
+    expect(createExecutiveReportMarkdownFilename(" Consulta Á-42 ", date))
+      .toBe("agente-sql-ducklake-relatorio-2025-01-02-03-04-consulta-a-42.md");
+    expect(createExecutiveReportMarkdownFilename("!!!", date))
+      .toBe("agente-sql-ducklake-relatorio-2025-01-02-03-04-sem-query-id.md");
+  });
+
+  it("bounds long query IDs after normalization without leaving a trailing separator", () => {
+    const queryId = `${"a".repeat(127)} ${"é".repeat(300)}`;
+    const part = sanitizeReportFilenamePart(queryId);
+    const filename = createExecutiveReportMarkdownFilename(queryId, date);
+
+    expect(part).toBe("a".repeat(127));
+    expect(filename).toBe(`agente-sql-ducklake-relatorio-2025-01-02-03-04-${part}.md`);
+    expect(new TextEncoder().encode(filename).length).toBeLessThanOrEqual(255);
+    expect(sanitizeReportFilenamePart("x".repeat(500))).toBe("x".repeat(128));
   });
 });

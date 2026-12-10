@@ -82,7 +82,11 @@ export function sanitizeReportFilenamePart(value: string) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-+|-+$/g, "")
+    // Leave room for the fixed prefix, timestamp and extension on filesystems
+    // with a 255-byte filename limit. The normalized part is ASCII-only.
+    .slice(0, 128)
+    .replace(/-+$/, "");
 
   return normalized || "sem-query-id";
 }
