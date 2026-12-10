@@ -242,6 +242,51 @@ describe("interactive result analysis", () => {
     expect(buttonNamed(view, "Exportar CSV").disabled).toBe(false);
   });
 
+  it.each(["variacao_perc", "margem%"])(
+    "sorts %s in displayed percentage units while preserving raw CSV values",
+    async (column) => {
+      const data = [
+        { nome: "noventa", [column]: 0.9 },
+        { nome: "dois", [column]: 2 },
+        { nome: "menos cinquenta", [column]: -0.5 },
+        { nome: "vinte e nove", [column]: 29 },
+        { nome: "razao equivalente", [column]: 0.29 },
+        { nome: "ausente", [column]: null }
+      ];
+      const view = render(<ResultTable columns={["nome", column]} data={data} />);
+      const sort = buttonNamed(view, `Ordenar por ${column}`);
+
+      click(sort);
+      expect(rowNames(view)).toEqual(["menos cinquenta", "dois", "vinte e nove", "razao equivalente", "noventa", "ausente"]);
+      click(sort);
+      expect(rowNames(view)).toEqual(["noventa", "vinte e nove", "razao equivalente", "dois", "menos cinquenta", "ausente"]);
+      click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+      const csv = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+      expect(csv.split("\n")).toEqual([
+        `nome;${column}`,
+        "noventa;0.9",
+        "vinte e nove;29",
+        "razao equivalente;0.29",
+        "dois;2",
+        "menos cinquenta;-0.5",
+        "ausente;"
+      ]);
+    }
+  );
+
+  it("keeps ordinary and currency columns in raw numeric order", () => {
+    const view = render(
+      <ResultTable columns={["nome", "valor", "perc_rs"]} data={[
+        { nome: "fracao", valor: 0.9, perc_rs: 0.9 },
+        { nome: "inteiro", valor: 2, perc_rs: 2 }
+      ]} />
+    );
+    click(buttonNamed(view, "Ordenar por valor"));
+    expect(rowNames(view)).toEqual(["fracao", "inteiro"]);
+    click(buttonNamed(view, "Ordenar por perc_rs"));
+    expect(rowNames(view)).toEqual(["fracao", "inteiro"]);
+  });
+
   it("sorts text lexically without coercing numeric-looking strings", () => {
     const view = render(
       <ResultTable

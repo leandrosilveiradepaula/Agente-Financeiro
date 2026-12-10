@@ -33,6 +33,13 @@ export function formatNumber(value: number): string {
   }).format(value);
 }
 
+export function isPercentageDisplayColumn(column: string): boolean {
+  const normalizedColumn = column.toLowerCase();
+  // Currency formatting takes precedence when a name matches both conventions.
+  return !normalizedColumn.endsWith("_rs") &&
+    (normalizedColumn.includes("perc") || normalizedColumn.includes("%"));
+}
+
 export function formatCellValue(column: string, value: unknown): string {
   if (value === null || value === undefined || value === "") {
     return "-";
@@ -52,7 +59,7 @@ export function formatCellValue(column: string, value: unknown): string {
     return formatBRL(value);
   }
 
-  if (normalizedColumn.includes("perc") || normalizedColumn.includes("%")) {
+  if (isPercentageDisplayColumn(column)) {
     return formatPercent(value);
   }
 
