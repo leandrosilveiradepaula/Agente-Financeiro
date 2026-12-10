@@ -91,6 +91,13 @@ export function parseReportNumber(value: unknown): number | null {
   }
 
   normalized = normalized.replace(/^\s*R\$/i, "").replace(/%$/, "").trim();
+  // Scientific notation can also be wrapped in currency or percent affixes.
+  // Signs and parentheses have already been handled above, so reject any
+  // additional signs in the mantissa while allowing signed exponents.
+  if (/^(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(normalized)) {
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? (negative ? -parsed : parsed) : null;
+  }
   if (/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(normalized)) {
     normalized = normalized.replace(/[ \u00a0\u202f]/g, "").replace(",", ".");
     const parsed = Number(normalized);

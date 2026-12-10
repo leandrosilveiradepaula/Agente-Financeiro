@@ -28,6 +28,19 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("includes scientific percentage strings when comparing sector leaders", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "setor", "perc_representatividade"],
+      data: [
+        { marca: "A", setor: "Vendas", perc_representatividade: "2e1%" },
+        { marca: "A", setor: "Logística", perc_representatividade: "10%" }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["Principais setores por marca: A: Vendas."]);
+    expect(summary.warnings).toBeUndefined();
+  });
+
   it("does not invent sector leaders when no percentages are available", () => {
     const summary = generateExecutiveSummary({
       columns: ["marca", "setor", "perc_representatividade"],
@@ -67,6 +80,8 @@ describe("generateExecutiveSummary", () => {
     ["0,50%", "0,50%"],
     ["(0,50%)", "-0,50%"],
     [" -1% ", "-1,00%"],
+    ["5e-1%", "0,50%"],
+    ["(5e-1%)", "-0,50%"],
     [0.5, "50,00%"],
     [0, "0,00%"]
   ])("formats budget variance %s as %s in the summary", (value, expected) => {
