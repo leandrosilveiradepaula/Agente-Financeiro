@@ -17,7 +17,12 @@ type SortState = { column: string; direction: "ascending" | "descending" } | nul
 // Use Portuguese alphabetical order without treating text codes as numbers.
 const textCollator = new Intl.Collator("pt-BR", { numeric: false });
 
-function formatCell(value: ResultRow[string]) {
+// Sparse result rows must not pick up Object.prototype members as cell values.
+function rowValue(row: ResultRow, column: string): ResultRow[string] | undefined {
+  return Object.prototype.hasOwnProperty.call(row, column) ? row[column] : undefined;
+}
+
+function formatCell(value: ResultRow[string] | undefined) {
   if (value === null || value === undefined) {
     return "";
   }
@@ -29,11 +34,11 @@ function formatCell(value: ResultRow[string]) {
   return String(value);
 }
 
-function isNegativeValue(value: ResultRow[string]) {
+function isNegativeValue(value: ResultRow[string] | undefined) {
   return typeof value === "number" && value < 0;
 }
 
-function isRankingOne(column: string, value: ResultRow[string]) {
+function isRankingOne(column: string, value: ResultRow[string] | undefined) {
   return isRankingDisplayColumn(column) &&
     !hasExplicitReportCurrency(value) && !hasExplicitReportPercent(value) &&
     parseReportNumber(value) === 1;
@@ -62,7 +67,7 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
     ...data.map((row) =>
       columns
         .map((column) => {
-          const value = row[column];
+          const value = rowValue(row, column);
           const text = formatCell(value);
           return escapeCsvValue(visibleOnly && typeof value === "string" ? safeCsvText(text) : text);
         })
@@ -87,7 +92,7 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
   }
 }
 
-function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "ascending" | "descending", column: string) {
+function compareValues(a: ResultRow[string] | undefined, b: ResultRow[string] | undefined, direction: "ascending" | "descending", column: string) {
   // Missing values remain last regardless of direction.
   if (a == null || b == null) {
     return a == null ? (b == null ? 0 : 1) : -1;
@@ -130,7 +135,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
 
     return data.filter((row) =>
       columns.some((column) => {
-        const value = row[column];
+        const value = rowValue(row, column);
 
         return (
           formatCell(value).toLowerCase().includes(normalizedFilter) ||
@@ -146,7 +151,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
     return filteredData
       .map((row, index) => ({ row, index }))
       .sort((a, b) =>
-        compareValues(a.row[activeSort.column], b.row[activeSort.column], activeSort.direction, activeSort.column) ||
+        compareValues(rowValue(a.row, activeSort.column), rowValue(b.row, activeSort.column), activeSort.direction, activeSort.column) ||
         a.index - b.index
       )
       .map(({ row }) => row);
@@ -340,7 +345,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
               pageData.map((row, rowIndex) => (
                 <tr key={`${rowIndex}-${columns.join("-")}`} className="hover:bg-slate-50">
                   {displayedColumns.map((column) => {
-                    const cellValue = row[column];
+                    const cellValue = rowValue(row, column);
                     const numericColumn = isNumericDisplayColumn(column);
 
                     return (
