@@ -90,6 +90,12 @@ export function parseReportNumber(value: unknown): number | null {
     normalized = normalized.replace(/^[+-]/, "");
   }
 
+  // A value cannot simultaneously denote currency and a percentage. Treat
+  // contradictory units as invalid rather than deriving financial metrics from it.
+  if (/^\s*R\$/i.test(normalized) && /%\s*$/.test(normalized)) {
+    return null;
+  }
+
   normalized = normalized.replace(/^\s*R\$/i, "").replace(/%$/, "").trim();
   // Scientific notation can also be wrapped in currency or percent affixes.
   // Signs and parentheses have already been handled above, so reject any
