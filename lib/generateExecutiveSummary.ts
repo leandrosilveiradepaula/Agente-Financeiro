@@ -520,7 +520,11 @@ function rankingSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult | 
     return null;
   }
 
-  const dimensionColumn = bestDimensionColumn(columns);
+  // Ranking columns can also contain category keywords (e.g. ranking_categoria),
+  // but their numeric positions are not labels for the leaders.
+  const dimensionColumn = bestDimensionColumn(columns.filter(
+    (column) => !isRankingColumn(column) || validNumericRows(data, column).length === 0
+  ));
   const highlights = rankingColumns.map((rankingColumn) => {
     const numericRows = validNumericRows(data, rankingColumn);
     const bestRank = Math.min(...numericRows.map((item) => item.value));
