@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatCellValue, isNumericDisplayColumn } from "@/lib/number-formatting";
 import type { ResultRow } from "@/lib/types";
 
@@ -40,7 +40,7 @@ function escapeCsvValue(value: string) {
   return value;
 }
 
-// Only the new visible-row export changes text cells; the original export stays intact.
+// Only the filtered export changes text cells; the original export stays intact.
 function safeCsvText(value: string) {
   if (/^[\s\u0000-\u001f\u007f\uFEFF]*[=+\-@]/u.test(value) ||
       /^[\s\u0000-\u001f\u007f\uFEFF]*[\t\r\n]/u.test(value)) {
@@ -104,6 +104,9 @@ export function ResultTable({ columns, data }: ResultTableProps) {
   const [filter, setFilter] = useState("");
   const [exportError, setExportError] = useState("");
   const [sort, setSort] = useState<SortState>(null);
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState(0);
+  const [page, setPage] = useState(0);
   const normalizedFilter = filter.trim().toLowerCase();
   const filteredData = useMemo(() => {
     if (!normalizedFilter) {
@@ -133,6 +136,20 @@ export function ResultTable({ columns, data }: ResultTableProps) {
       )
       .map(({ row }) => row);
   }, [filteredData, activeSort]);
+  const selectedColumns = columns.filter((column) => !hiddenColumns.includes(column));
+  // A changed set of columns must still display at least one column.
+  const displayedColumns = selectedColumns.length ? selectedColumns : columns.slice(0, 1);
+  const pageCount = pageSize ? Math.max(1, Math.ceil(visibleData.length / pageSize)) : 1;
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageData = pageSize
+    ? visibleData.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+    : visibleData;
+  const firstRow = pageData.length ? (pageSize ? currentPage * pageSize + 1 : 1) : 0;
+  const lastRow = firstRow ? firstRow + pageData.length - 1 : 0;
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount - 1));
+  }, [pageCount]);
 
   if (!columns.length) {
     return (
@@ -152,12 +169,24 @@ export function ResultTable({ columns, data }: ResultTableProps) {
   }
 
   function toggleSort(column: string) {
+    setPage(0);
     setSort((current) => ({
       column,
       direction: current?.column === column && current.direction === "ascending"
         ? "descending"
         : "ascending"
     }));
+  }
+
+  function toggleColumn(column: string) {
+    if (displayedColumns.includes(column) && displayedColumns.length === 1) return;
+    setHiddenColumns((current) => {
+      // Include the fallback column when the incoming column set changed.
+      const hidden = selectedColumns.length ? current : current.filter((name) => name !== displayedColumns[0]);
+      return displayedColumns.includes(column)
+        ? [...hidden, column]
+        : hidden.filter((name) => name !== column);
+    });
   }
 
   return (
@@ -167,7 +196,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => { setFilter(event.target.value); setPage(0); }}
             placeholder="Filtrar resultados"
             aria-label="Filtrar resultados"
             className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm text-ink placeholder:text-slate-400"
@@ -190,6 +219,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
             type="button"
             disabled={!visibleData.length}
             onClick={() => handleExportCsv(true)}
+            aria-describedby="csv-export-description"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-ink shadow-sm transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -198,12 +228,61 @@ export function ResultTable({ columns, data }: ResultTableProps) {
           <button
             type="button"
             disabled={!activeSort}
-            onClick={() => setSort(null)}
+            onClick={() => { setSort(null); setPage(0); }}
             className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           >
             Restaurar ordem original
           </button>
         </div>
+      </div>
+
+      <p id="csv-export-description" className="text-sm text-steel">
+        Exportar CSV inclui todos os dados originais. Exportar linhas visíveis inclui todas as linhas filtradas, em todas as páginas, e todas as colunas.
+      </p>
+
+      <details className="text-sm text-steel">
+        <summary className="cursor-pointer font-semibold">Selecionar colunas</summary>
+        <fieldset className="flex flex-wrap gap-3 py-2">
+          <legend>Colunas exibidas</legend>
+          {columns.map((column) => (
+            <label key={column} className="inline-flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={displayedColumns.includes(column)}
+                disabled={displayedColumns.length === 1 && displayedColumns.includes(column)}
+                onChange={() => toggleColumn(column)}
+              />
+              {column}
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" onClick={() => setHiddenColumns([])} className="font-semibold underline">
+          Restaurar colunas padrão
+        </button>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-3 text-sm text-steel" aria-label="Paginação">
+        <label>
+          Linhas por página{" "}
+          <select
+            value={pageSize}
+            onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}
+            className="rounded border border-slate-300 bg-white p-1"
+          >
+            <option value={0}>Todas</option>
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+            <option value={100}>100</option>
+          </select>
+        </label>
+        <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} className="font-semibold disabled:text-slate-400">
+          Página anterior
+        </button>
+        <button type="button" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)} className="font-semibold disabled:text-slate-400">
+          Próxima página
+        </button>
+        <span aria-live="polite">Página {currentPage + 1} de {pageCount}; linhas {firstRow}–{lastRow} de {visibleData.length} filtradas</span>
       </div>
 
       <p className="text-sm text-steel" aria-live="polite">
@@ -222,7 +301,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead className="sticky top-0 z-10 bg-slate-100 text-xs font-semibold uppercase tracking-normal text-slate-600">
             <tr>
-              {columns.map((column) => (
+              {displayedColumns.map((column) => (
                 <th
                   key={column}
                   scope="col"
@@ -242,10 +321,10 @@ export function ResultTable({ columns, data }: ResultTableProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 bg-white text-slate-600">
-            {visibleData.length ? (
-              visibleData.map((row, rowIndex) => (
+            {pageData.length ? (
+              pageData.map((row, rowIndex) => (
                 <tr key={`${rowIndex}-${columns.join("-")}`} className="hover:bg-slate-50">
-                  {columns.map((column) => {
+                  {displayedColumns.map((column) => {
                     const cellValue = row[column];
                     const numericColumn = isNumericDisplayColumn(column);
 
@@ -276,13 +355,13 @@ export function ResultTable({ columns, data }: ResultTableProps) {
               ))
             ) : data.length ? (
               <tr>
-                <td className="px-3 py-4 text-steel" colSpan={columns.length}>
+                <td className="px-3 py-4 text-steel" colSpan={displayedColumns.length}>
                   Nenhuma linha encontrada para o filtro aplicado.
                 </td>
               </tr>
             ) : (
               <tr>
-                <td className="px-3 py-4 text-steel" colSpan={columns.length}>
+                <td className="px-3 py-4 text-steel" colSpan={displayedColumns.length}>
                   A execucao retornou colunas, mas nenhuma linha.
                 </td>
               </tr>
