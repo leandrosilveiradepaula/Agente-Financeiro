@@ -13,6 +13,9 @@ type ResultTableProps = {
 
 type SortState = { column: string; direction: "ascending" | "descending" } | null;
 
+// Use Portuguese alphabetical order without treating text codes as numbers.
+const textCollator = new Intl.Collator("pt-BR", { numeric: false });
+
 function formatCell(value: ResultRow[string]) {
   if (value === null || value === undefined) {
     return "";
@@ -95,7 +98,7 @@ function compareValues(a: ResultRow[string], b: ResultRow[string], direction: "a
   } else {
     const aText = formatCell(a);
     const bText = formatCell(b);
-    comparison = aText < bText ? -1 : aText > bText ? 1 : 0;
+    comparison = textCollator.compare(aText, bText);
   }
 
   return direction === "ascending" ? comparison : -comparison;

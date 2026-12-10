@@ -218,6 +218,29 @@ describe("interactive result analysis", () => {
     expect(rowNames(view)).toEqual(["dois", "dez", "nulo", "igual"]);
   });
 
+  it("sorts Portuguese text alphabetically in both directions, keeping ties stable and nulls last", () => {
+    const view = render(
+      <ResultTable
+        columns={["nome", "id"]}
+        data={[
+          { nome: "Zulu", id: "z" },
+          { nome: "Ágata", id: "a1" },
+          { nome: "ana", id: "ana" },
+          { nome: "Bruna", id: "b" },
+          { nome: "Ágata", id: "a2" },
+          { nome: null, id: "nulo" }
+        ]}
+      />
+    );
+    const ids = () => Array.from(view.querySelectorAll<HTMLTableRowElement>("tbody tr"), (row) => row.cells[1].textContent);
+    const sort = buttonNamed(view, "Ordenar por nome");
+
+    click(sort);
+    expect(ids()).toEqual(["a1", "a2", "ana", "b", "z", "nulo"]);
+    click(sort);
+    expect(ids()).toEqual(["z", "b", "ana", "a1", "a2", "nulo"]);
+  });
+
   it("protects dangerous headers and text while preserving numeric values in visible CSV", async () => {
     const view = render(
       <ResultTable
