@@ -332,6 +332,53 @@ describe("generateExecutiveSummary", () => {
     expect(text).not.toContain("ranking_desempenho: liderança");
   });
 
+  it.each([
+    [10, 20, "B", "A"],
+    [-20, -10, "B", "A"],
+    [0, -10, "A", "B"]
+  ])("excludes unavailable cost center variances from comparisons", (a, b, best, worst) => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs"],
+      data: [
+        { centro_custo: "Ausente", variancia_rs: null },
+        { centro_custo: "Inválido", variancia_rs: "indisponível" },
+        { centro_custo: "A", variancia_rs: a },
+        { centro_custo: "B", variancia_rs: b }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      expect.stringContaining(`Melhor centro de custo: ${best}`),
+      expect.stringContaining(`Pior centro de custo: ${worst}`)
+    ]);
+  });
+
+  it("does not invent zero variances when no cost center value is available", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "variancia_rs", "realizado_rs", "orcado_rs"],
+      data: [{ centro_custo: "A", variancia_rs: null, realizado_rs: 10, orcado_rs: 5 }]
+    });
+
+    expect(summary.paragraphs.join(" ")).toContain("Não há valores numéricos disponíveis");
+    expect(summary.highlights).toEqual([]);
+  });
+
+  it("ignores unavailable cost center rankings independently for best and worst", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["centro_custo", "ranking_melhores", "ranking_menores"],
+      data: [
+        { centro_custo: "A", ranking_melhores: null, ranking_menores: 2 },
+        { centro_custo: "B", ranking_melhores: 1, ranking_menores: "indisponível" },
+        { centro_custo: "C", ranking_melhores: 2, ranking_menores: 1 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "Melhor centro de custo: B.",
+      "Pior centro de custo: C."
+    ]);
+  });
+
   it("summarizes generic tabular rankings with related metrics", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_receita", "receita_valor", "classificacao_margem", "margem_valor"],

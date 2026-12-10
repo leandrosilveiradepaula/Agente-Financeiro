@@ -377,19 +377,29 @@ function costCenterSummary(input: ExecutiveSummaryInput): ExecutiveSummaryResult
     return null;
   }
 
+  if (!varianceColumn && !bestRankingColumn && !worstRankingColumn) {
+    return null;
+  }
+
+  // Missing or invalid values must not compete as zero in the rankings.
+  const varianceRows = varianceColumn ? validNumericRows(data, varianceColumn) : [];
   const best = varianceColumn
-    ? byNumber(data, varianceColumn, "desc")[0]
+    ? [...varianceRows].sort((a, b) => b.value - a.value)[0]?.row
     : bestRankingColumn
-      ? byNumber(data, bestRankingColumn, "asc")[0]
-      : null;
+      ? validNumericRows(data, bestRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
+      : undefined;
   const worst = varianceColumn
-    ? byNumber(data, varianceColumn, "asc")[0]
+    ? [...varianceRows].sort((a, b) => a.value - b.value)[0]?.row
     : worstRankingColumn
-      ? byNumber(data, worstRankingColumn, "asc")[0]
-      : null;
+      ? validNumericRows(data, worstRankingColumn).sort((a, b) => a.value - b.value)[0]?.row
+      : undefined;
 
   if (!best && !worst) {
-    return null;
+    return {
+      title: SUMMARY_TITLE,
+      paragraphs: ["Não há valores numéricos disponíveis para comparar os centros de custo."],
+      highlights: []
+    };
   }
 
   const bestValue = varianceColumn && best ? `, com variação de ${formatBRL(numberValue(best, varianceColumn))}` : "";
