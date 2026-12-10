@@ -16,14 +16,22 @@ export function buildExecutiveReportMarkdown({
   executiveSummary,
   includeSql = true
 }: ExecutiveMarkdownPayload) {
-  const sqlSection = includeSql
-    ? `## SQL
-\`\`\`sql
-${sql || "-- SQL não informada"}
-\`\`\`
+  let sqlSection = "";
+  if (includeSql) {
+    const sqlText = sql || "-- SQL não informada";
+    // A SQL literal or comment may contain a line that closes a Markdown fence.
+    let fenceLength = 3;
+    for (const match of sqlText.matchAll(/`+/g)) {
+      fenceLength = Math.max(fenceLength, match[0].length + 1);
+    }
+    const fence = "`".repeat(fenceLength);
+    sqlSection = `## SQL
+${fence}sql
+${sqlText}
+${fence}
 
-`
-    : "";
+`;
+  }
 
   return `# Agente SQL Financeiro DuckLake — Relatório Executivo
 
