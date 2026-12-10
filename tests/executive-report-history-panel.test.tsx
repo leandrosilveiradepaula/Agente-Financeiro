@@ -102,3 +102,104 @@ describe("Executive report library", () => {
     expect(onClearHistory).not.toHaveBeenCalled();
   });
 });
+
+describe("Executive report comparison", () => {
+  const third: ExecutiveReportHistoryItem = {
+    ...recent, id: "third", query_id: "q-003", question: "Terceira pergunta",
+    summary: { title: "Terceiro relatório", paragraphs: ["Terceiro resumo"], highlights: [] }
+  };
+
+  function boxes() {
+    return Array.from(container!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+  }
+
+  function comparison() {
+    return container!.querySelector<HTMLElement>('[aria-label="Comparação de relatórios"]');
+  }
+
+  function toggle(index: number) {
+    act(() => boxes()[index].click());
+  }
+
+  it("compares two distinct reports and allows deselection and replacement", () => {
+    const calls = render([recent, old, third]);
+    toggle(0);
+    expect(comparison()).toBeNull();
+    toggle(1);
+    const view = comparison()!;
+    expect(view).not.toBeNull();
+    const articles = view.querySelectorAll("article");
+    expect(articles).toHaveLength(2);
+    expect(articles[0].textContent).toContain(recent.question);
+    expect(articles[0].textContent).toContain(recent.summary.title);
+    expect(articles[0].textContent).toContain("Resumo salvo");
+    expect(articles[0].textContent).toContain("Destaque salvo");
+    expect(articles[0].textContent).toContain("Observação salva");
+    expect(articles[0].textContent).toContain("Data:");
+    expect(articles[1].textContent).toContain(old.question);
+    expect(articles[1].textContent).toContain(old.summary.title);
+    expect(articles[1].textContent).toContain("Resumo antigo");
+    expect(articles[1].textContent).toContain("Nenhum destaque salvo.");
+    expect(articles[1].textContent).toContain("Nenhuma observação salva.");
+    expect(view.querySelector(".md\\:grid-cols-2")).not.toBeNull();
+    expect(boxes()[2].disabled).toBe(true);
+    toggle(0);
+    expect(comparison()).toBeNull();
+    expect(boxes()[2].disabled).toBe(false);
+    toggle(2);
+    expect(comparison()!.textContent).toContain("Terceiro resumo");
+    expect(comparison()!.textContent).not.toContain("Resumo salvo");
+    expect(calls.onRemoveItem).not.toHaveBeenCalled();
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+  });
+
+  it("discards hidden selections when search or period filters change", () => {
+    render();
+    toggle(0);
+    toggle(1);
+    search("q-001");
+    expect(comparison()).toBeNull();
+    expect(boxes()[0].checked).toBe(true);
+    click("Limpar filtros");
+    expect(boxes()[0].checked).toBe(true);
+    expect(boxes()[1].checked).toBe(false);
+    toggle(1);
+    const select = container!.querySelector("select")!;
+    act(() => { select.value = "7"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(comparison()).toBeNull();
+    click("Limpar filtros");
+    expect(boxes()[0].checked).toBe(true);
+    expect(boxes()[1].checked).toBe(false);
+  });
+
+  it("discards removed selections and does not restore them if an item returns", () => {
+    const calls = render();
+    toggle(0);
+    toggle(1);
+    click("Remover");
+    expect(calls.onRemoveItem).toHaveBeenCalledWith(recent.id);
+    act(() => root!.render(<ExecutiveReportHistoryPanel items={[old]}
+      onRemoveItem={calls.onRemoveItem} onClearHistory={calls.onClearHistory} />));
+    expect(comparison()).toBeNull();
+    expect(boxes()[0].checked).toBe(true);
+    act(() => root!.render(<ExecutiveReportHistoryPanel items={[recent, old]}
+      onRemoveItem={calls.onRemoveItem} onClearHistory={calls.onClearHistory} />));
+    expect(boxes()[0].checked).toBe(false);
+    expect(boxes()[1].checked).toBe(true);
+    expect(comparison()).toBeNull();
+  });
+
+  it("renders saved summary text without exposing SQL or Markdown as content", () => {
+    const synthetic = {
+      ...recent, sql: "SECRET SQL", markdown: "SECRET MARKDOWN",
+      summary: { ...recent.summary, paragraphs: ["<strong>Texto literal</strong>"] }
+    };
+    render([synthetic, old]);
+    toggle(0);
+    toggle(1);
+    expect(comparison()!.textContent).toContain("<strong>Texto literal</strong>");
+    expect(comparison()!.querySelector("strong")).toBeNull();
+    expect(comparison()!.textContent).not.toContain("SECRET SQL");
+    expect(comparison()!.textContent).not.toContain("SECRET MARKDOWN");
+  });
+});
