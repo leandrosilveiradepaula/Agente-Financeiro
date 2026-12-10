@@ -39,6 +39,43 @@ afterEach(() => {
 });
 
 describe("ResultTable", () => {
+  it("treats inherited property names as missing in sparse rows across display, filter, sorting and CSV", async () => {
+    const columns = ["nome", "constructor", "toString", "__proto__"];
+    const data = JSON.parse('[{"nome":"Ausente"},{"nome":"Presente","constructor":"Z","toString":"texto","__proto__":42}]');
+    const view = render(<ResultTable columns={columns} data={data} />);
+    const rowTexts = () => Array.from(view.querySelectorAll("tbody tr"), (row) =>
+      Array.from(row.querySelectorAll("td"), (cell) => cell.textContent)
+    );
+    expect(rowTexts()).toEqual([
+      ["Ausente", "-", "-", "-"],
+      ["Presente", "Z", "texto", "42"]
+    ]);
+
+    const findButton = (label: string) => Array.from(view.querySelectorAll("button")).find(
+      (item) => item.getAttribute("aria-label") === label || item.textContent?.trim() === label
+    )!;
+    act(() => findButton("Ordenar por constructor").click());
+    expect(rowTexts().map((row) => row[0])).toEqual(["Presente", "Ausente"]);
+
+    const input = view.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setValue.call(input, "native code");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(view.textContent).toContain("0 de 2 linhas");
+    act(() => {
+      setValue.call(input, "");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    act(() => findButton("Exportar CSV").click());
+    act(() => findButton("Exportar linhas visíveis (CSV)").click());
+    const blobs = vi.mocked(URL.createObjectURL).mock.calls.map(([blob]) => blob as Blob);
+    expect(await blobs[0].text()).toBe("nome;constructor;toString;__proto__\nAusente;;;\nPresente;Z;texto;42");
+    expect(await blobs[1].text()).toBe("nome;constructor;toString;__proto__\nPresente;Z;texto;42\nAusente;;;");
+  });
+
   it("uses the local calendar date in both CSV filenames at a UTC date boundary", () => {
     const view = render(<ResultTable columns={["nome"]} data={[{ nome: "A" }]} />);
     vi.spyOn(Date.prototype, "getFullYear").mockReturnValue(2024);
