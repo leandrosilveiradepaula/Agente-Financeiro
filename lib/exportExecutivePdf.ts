@@ -102,7 +102,11 @@ function formatPdfTableValue(column: string, value: unknown): string {
   }
 
   if (normalizedColumn.endsWith("_rs")) {
-    return numericValue === null ? truncatePdfText(text) : formatBRL(numericValue);
+    // A percentage in a monetary column is not a currency amount. Preserve the
+    // source text rather than silently converting, for example, 50% to R$ 50.
+    return numericValue === null || hasExplicitReportPercent(value)
+      ? truncatePdfText(text)
+      : formatBRL(numericValue);
   }
 
   if (

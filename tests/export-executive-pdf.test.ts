@@ -135,6 +135,32 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("does not turn explicit percentages in monetary columns into currency", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["realizado_rs"],
+      data: [
+        { realizado_rs: "50%" },
+        { realizado_rs: "(0,50%)" },
+        { realizado_rs: "R$ 1.234,56" },
+        { realizado_rs: -10 },
+        { realizado_rs: null }
+      ],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    const body = mocks.autoTable.mock.calls[1][1].body as string[][];
+    expect(body.map((row) => row[0].replace(/\u00a0/g, " "))).toEqual([
+      "50%",
+      "(0,50%)",
+      "R$ 1.234,56",
+      "-R$ 10,00",
+      ""
+    ]);
+  });
+
   it("formats columns named with a percent sign consistently with the result table", () => {
     exportExecutivePdf({
       question: "Pergunta",
