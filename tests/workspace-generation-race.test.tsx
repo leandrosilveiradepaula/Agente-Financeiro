@@ -67,6 +67,52 @@ afterEach(() => {
 });
 
 describe("pending SQL generation and workspace changes", () => {
+  it("resets table controls when a different manual result is loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT current"));
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta");
+    await act(async () => { click("Gerar SQL"); });
+    click("Colar retorno Watson");
+    const jsonInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+    const setText = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    function setJson(data: unknown) {
+      act(() => {
+        setText.call(jsonInput, JSON.stringify(data));
+        jsonInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    setJson({ columns: ["nome", "valor"], data: [{ nome: "Alfa", valor: 1 }] });
+    click("Carregar Resultado");
+    const filter = container.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!;
+    const setFilter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setFilter.call(filter, "Alfa");
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const boxes = container.querySelectorAll<HTMLInputElement>("fieldset input[type=checkbox]");
+    act(() => boxes[1].click());
+    expect(container.querySelectorAll("table th")).toHaveLength(1);
+
+    setJson({ columns: ["nome", "valor"], data: [{ nome: "Beta", valor: 2 }] });
+    // Editing the JSON alone must not reset controls for the current result.
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!.value).toBe("Alfa");
+    click("Carregar Resultado");
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!.value).toBe("");
+    expect(Array.from(container.querySelectorAll("table th"), (header) => header.textContent)).toEqual(["nome", "valor"]);
+    expect(container.querySelector("table tbody")?.textContent).toContain("Beta");
+  });
+
   it.each(["success", "failure"] as const)(
     "waits for generation %s before loading a manual result",
     async (outcome) => {

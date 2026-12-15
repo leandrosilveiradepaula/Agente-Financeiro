@@ -1525,7 +1525,9 @@ export default function Home() {
                 />
               ) : null}
 
+              {/* Table filters and column choices belong to the loaded result. */}
               <ResultTable
+                key={executionResultKey}
                 columns={execution.response?.columns ?? []}
                 data={execution.response?.data ?? []}
               />
