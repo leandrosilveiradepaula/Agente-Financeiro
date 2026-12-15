@@ -39,6 +39,23 @@ afterEach(() => {
 });
 
 describe("ResultTable", () => {
+  it.each([
+    [0, "Total retornado: 0 linhas"],
+    [1, "Total retornado: 1 linha"],
+    [3, "Total retornado: 3 linhas"]
+  ])("shows the total for %i returned rows above the table", (count, expected) => {
+    const data = Array.from({ length: count }, (_, index) => ({ nome: `Item ${index}` }));
+    const view = render(<ResultTable columns={["nome"]} data={data} />);
+    const counter = Array.from(view.querySelectorAll("span")).find((span) => span.textContent?.trim() === expected);
+    const table = view.querySelector("table")!;
+
+    expect(counter).toBeDefined();
+    expect(counter!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.querySelectorAll("thead th")).toHaveLength(1);
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(count || 1);
+    if (count === 0) expect(table.textContent).toContain("A execucao retornou colunas, mas nenhuma linha.");
+  });
+
   it("treats inherited property names as missing in sparse rows across display, filter, sorting and CSV", async () => {
     const columns = ["nome", "constructor", "toString", "__proto__"];
     const data = JSON.parse('[{"nome":"Ausente"},{"nome":"Presente","constructor":"Z","toString":"texto","__proto__":42}]');
@@ -469,6 +486,32 @@ describe("pagination and column selection", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
   }
+
+  it("keeps the returned total independent of filtering and pagination, and updates it for new data", () => {
+    const rows = Array.from({ length: 12 }, (_, index) => ({ nome: `Item ${index}` }));
+    const view = render(<ResultTable columns={["nome"]} data={rows} />);
+    const total = () => Array.from(view.querySelectorAll("span")).find(
+      (span) => span.textContent?.startsWith("Total retornado:")
+    )?.textContent?.trim();
+
+    expect(total()).toBe("Total retornado: 12 linhas");
+    pageSize(view, "10");
+    click(button(view, "Próxima página"));
+    expect(view.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(total()).toBe("Total retornado: 12 linhas");
+    filter(view, "Item 11");
+    expect(view.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(view.textContent).toContain("1 de 12 linhas");
+    expect(total()).toBe("Total retornado: 12 linhas");
+    filter(view, "inexistente");
+    expect(total()).toBe("Total retornado: 12 linhas");
+    filter(view, "");
+    act(() => root!.render(<ResultTable columns={["nome"]} data={rows.slice(0, 1)} />));
+    expect(total()).toBe("Total retornado: 1 linha");
+    expect(view.textContent).toContain("1 de 1 linha");
+    act(() => root!.render(<ResultTable columns={["nome"]} data={[]} />));
+    expect(total()).toBe("Total retornado: 0 linhas");
+  });
 
   it("sorts and filters before paging, resets and clamps the page, and exports all matches", async () => {
     const columns = ["nome", "numero", "nota"];
