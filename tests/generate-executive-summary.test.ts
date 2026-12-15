@@ -40,6 +40,22 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it("treats monetary metrics with percentage words as currency in ranking highlights", () => {
+    const columns = ["entidade", "ranking_receita_percentual", "receita_percentual_rs"];
+    const summarize = (metric: string | number) => generateExecutiveSummary({
+      columns,
+      data: [{ entidade: "Alfa", ranking_receita_percentual: 1, receita_percentual_rs: metric }]
+    }).highlights.map(normalizeText);
+
+    expect(summarize("R$ 1.000,00")).toEqual([
+      "ranking_receita_percentual: liderança na posição 1 para Alfa, com receita_percentual_rs de R$ 1.000,00."
+    ]);
+    expect(summarize(1000)).toEqual(summarize("R$ 1.000,00"));
+    expect(summarize("50%")).toEqual([
+      "ranking_receita_percentual: liderança na posição 1 para Alfa."
+    ]);
+  });
+
   it("ignores nonpositive, fractional and unsafe ranking positions in generic rankings", () => {
     const columns = ["entidade", "ranking_receita"];
     const data = [
