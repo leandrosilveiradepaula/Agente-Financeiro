@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuestionInput } from "@/components/QuestionInput";
@@ -91,5 +91,60 @@ describe("QuestionInput keyboard shortcut", () => {
     expect(hint?.textContent).toContain("Ctrl+Enter");
     expect(hint?.textContent).toContain("Cmd+Enter");
     expect(hint?.hidden).toBe(false);
+  });
+});
+
+describe("QuestionInput clear button", () => {
+  it("appears for typed text including whitespace, clears only the question and restores focus", () => {
+    const onSubmit = vi.fn();
+    const onCacheChange = vi.fn();
+    function ControlledInput() {
+      const [question, setQuestion] = useState("");
+      return <QuestionInput question={question} canSubmit={Boolean(question.trim())} isLoading={false}
+        useSqlCache={true} onQuestionChange={setQuestion} onUseSqlCacheChange={onCacheChange} onSubmit={onSubmit} />;
+    }
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root?.render(<ControlledInput />));
+    const input = container.querySelector("textarea")!;
+    const clearButton = () => Array.from(container!.querySelectorAll("button"))
+      .find((button) => button.textContent?.trim() === "Limpar pergunta");
+    const setText = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    expect(clearButton()).toBeUndefined();
+    act(() => {
+      setText.call(input, "   ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(clearButton()).toBeDefined();
+    act(() => {
+      setText.call(input, "Resultado mensal");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = clearButton()!;
+    expect(button.type).toBe("button");
+    act(() => { button.focus(); button.click(); });
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+    expect(clearButton()).toBeUndefined();
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onCacheChange).not.toHaveBeenCalled();
+  });
+
+  it("does not allow clearing a disabled field", () => {
+    const { input } = renderInput({ disabled: true });
+    const button = Array.from(container!.querySelectorAll("button"))
+      .find((item) => item.textContent?.trim() === "Limpar pergunta")!;
+    expect(button.disabled).toBe(true);
+    act(() => button.click());
+    expect(input.value).toBe("Resultado mensal");
+  });
+
+  it("allows clearing while generation is in progress if the field is editable", () => {
+    renderInput({ isLoading: true });
+    const button = Array.from(container!.querySelectorAll("button"))
+      .find((item) => item.textContent?.trim() === "Limpar pergunta")!;
+    expect(button.disabled).toBe(false);
   });
 });
