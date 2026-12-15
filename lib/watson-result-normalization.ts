@@ -28,6 +28,11 @@ function asRowCount(value: unknown): number | null {
   return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function asElapsedTime(value: unknown): number | null {
+  const parsed = asNumber(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
+}
+
 function isResultRow(value: unknown): value is ResultRow {
   if (!isRecord(value)) {
     return false;
@@ -152,10 +157,10 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
       asString(result.query_id).trim() ||
       asString(result.queryId).trim(),
     execution_time_ms:
-      asNumber(record.execution_time_ms) ??
-      asNumber(record.executionTimeMs) ??
-      asNumber(result.execution_time_ms) ??
-      asNumber(result.executionTimeMs),
+      asElapsedTime(record.execution_time_ms) ??
+      asElapsedTime(record.executionTimeMs) ??
+      asElapsedTime(result.execution_time_ms) ??
+      asElapsedTime(result.executionTimeMs),
     row_count: rowCount,
     columns,
     data,

@@ -79,6 +79,31 @@ describe("normalizeWatsonResult", () => {
     expect(result.execution_time_ms).toBe(0);
   });
 
+  it.each([-1, "-0.25", -Infinity, "1e999", "inválido"])(
+    "ignores invalid elapsed time %s and uses the first valid alias",
+    (invalid) => {
+      expect(normalizeWatsonResult({
+        execution_time_ms: invalid,
+        executionTimeMs: invalid,
+        result: { execution_time_ms: invalid, executionTimeMs: "12.5" }
+      }).execution_time_ms).toBe(12.5);
+      expect(normalizeWatsonResult({
+        execution_time_ms: invalid,
+        result: { executionTimeMs: invalid }
+      }).execution_time_ms).toBeNull();
+    }
+  );
+
+  it("keeps a zero or fractional elapsed time ahead of later aliases", () => {
+    expect(normalizeWatsonResult({ execution_time_ms: 0, executionTimeMs: 10 }).execution_time_ms).toBe(0);
+    expect(normalizeWatsonResult({ result: { execution_time_ms: "0.25", executionTimeMs: 10 } }).execution_time_ms).toBe(0.25);
+    expect(normalizeWatsonResult({
+      execution_time_ms: -10,
+      executionTimeMs: 2.5,
+      result: { execution_time_ms: 3, executionTimeMs: 4 }
+    }).execution_time_ms).toBe(2.5);
+  });
+
   it.each([-1, "-2", 1.5, "2.5", Number.MAX_SAFE_INTEGER + 1])(
     "skips invalid row count %j in favor of the next valid alias",
     (invalidCount) => {
