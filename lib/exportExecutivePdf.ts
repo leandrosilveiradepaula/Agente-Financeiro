@@ -314,7 +314,11 @@ function drawTable(
   autoTable(doc, {
     startY: y,
     head: [tableColumns],
-    body: tableRows.map((row) => tableColumns.map((column) => formatPdfTableValue(column, row[column]))),
+    // Sparse rows must not render inherited Object.prototype properties as data.
+    body: tableRows.map((row) => tableColumns.map((column) => formatPdfTableValue(
+      column,
+      Object.prototype.hasOwnProperty.call(row, column) ? row[column] : undefined
+    ))),
     styles: {
       font: "helvetica",
       fontSize: tableColumns.length > 6 ? 7.2 : 8,

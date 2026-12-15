@@ -109,6 +109,26 @@ describe("exportExecutivePdf", () => {
       (tableTitle.page === lastCard.page && tableTitle.y > lastCard.y + lastCard.height)).toBe(true);
   });
 
+  it("renders sparse prototype-named columns as empty while preserving actual row values", () => {
+    const data = [
+      JSON.parse('{"valor":1}'),
+      JSON.parse('{"toString":"texto","constructor":0,"__proto__":false,"valor":null}')
+    ];
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["toString", "constructor", "__proto__", "valor"],
+      data,
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([
+      ["", "", "", "1"],
+      ["texto", "0", "false", ""]
+    ]);
+  });
+
   it("preserves explicit percentages while formatting numeric ratios in the PDF table", () => {
     exportExecutivePdf({
       question: "Pergunta",
