@@ -67,6 +67,46 @@ afterEach(() => {
 });
 
 describe("pending SQL generation and workspace changes", () => {
+  it("uses the generation flow for the shortcut only with a non-empty question and no pending request", async () => {
+    const request = deferred<Response>();
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return request.promise;
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => { root.render(<Home />); });
+
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta em linguagem natural"]')!;
+    function shortcut(modifier: "ctrlKey" | "metaKey") {
+      act(() => { input.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Enter", [modifier]: true, bubbles: true, cancelable: true
+      })); });
+    }
+    const generationCalls = () => fetchMock.mock.calls.filter(([url]) => String(url) === "/api/generate-sql");
+
+    shortcut("ctrlKey");
+    setQuestion("   ");
+    shortcut("metaKey");
+    expect(generationCalls()).toHaveLength(0);
+
+    setQuestion("Resultado mensal");
+    shortcut("ctrlKey");
+    expect(generationCalls()).toHaveLength(1);
+    expect(container.textContent).toContain("Gerando...");
+    shortcut("metaKey");
+    expect(generationCalls()).toHaveLength(1);
+
+    await act(async () => { request.resolve(generation("SELECT current")); await request.promise; });
+    expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT current");
+  });
+
   it("resets table controls when a different manual result is loaded", async () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
       switch (String(input)) {
