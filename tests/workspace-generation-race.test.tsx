@@ -67,6 +67,49 @@ afterEach(() => {
 });
 
 describe("pending SQL generation and workspace changes", () => {
+  it("reports manual and automatic failures accurately in the execution status", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT current"));
+        case "/api/execute-watson": return Promise.resolve(response({ success: false, error_message: "Tempo limite excedido" }));
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta");
+    await act(async () => { click("Gerar SQL"); });
+    const execute = Array.from(container.querySelectorAll("button"))
+      .filter((item) => item.textContent?.trim() === "Executar no Watson").at(-1)!;
+    await act(async () => { execute.click(); });
+    expect(container.textContent).toContain("Erro na execução automática");
+    expect(container.textContent).toContain("Tempo limite excedido");
+    expect(container.textContent).not.toContain("Execução automática não configurada");
+
+    click("Colar retorno Watson");
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    const setJson = (value: string) => act(() => {
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    setJson("invalid json");
+    click("Carregar Resultado");
+    expect(container.textContent).toContain("Erro ao carregar resultado manual");
+    expect(container.textContent).toContain("JSON inválido");
+    expect(container.textContent).not.toContain("Erro na execução automática");
+
+    setJson('{"rows":[{"nome":"Alfa"}]}');
+    click("Carregar Resultado");
+    expect(container.textContent).toContain("Resultado carregado manualmente");
+    expect(container.textContent).not.toContain("Erro ao carregar resultado manual");
+  });
+
   it("uses the generation flow for the shortcut only with a non-empty question and no pending request", async () => {
     const request = deferred<Response>();
     const fetchMock = vi.fn((input: RequestInfo | URL) => {

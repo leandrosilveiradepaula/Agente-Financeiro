@@ -1074,7 +1074,9 @@ export default function Home() {
           ? "Resultado carregado manualmente"
           : `${execution.response.row_count} linhas`
         : execution.error
-          ? "Execução automática não configurada"
+          ? execution.source === "manual"
+            ? "Erro ao carregar resultado manual"
+            : "Erro na execução automática"
           : "Não iniciada",
       icon: execution.error ? XCircle : execution.response?.success ? CheckCircle2 : Clock3,
       tone: execution.error ? "error" : execution.response?.success ? "success" : "neutral",
