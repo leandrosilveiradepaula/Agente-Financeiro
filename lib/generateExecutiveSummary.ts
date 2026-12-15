@@ -122,10 +122,12 @@ function isPercentageColumn(column: string) {
 
 function optionalNumberValue(row: ResultRow | undefined, column?: string): number | null {
   const rawValue = value(row, column);
-  // Explicit units must agree with the metric before it can be compared.
+  // Currency columns take precedence over percentage words in their names,
+  // matching metric formatting and the result table.
+  const currencyColumn = column ? columnKey(column).endsWith("_rs") : false;
   if (column && (
-    (columnKey(column).endsWith("_rs") && hasExplicitReportPercent(rawValue)) ||
-    (isPercentageColumn(column) && hasExplicitReportCurrency(rawValue))
+    (currencyColumn && hasExplicitReportPercent(rawValue)) ||
+    (!currencyColumn && isPercentageColumn(column) && hasExplicitReportCurrency(rawValue))
   )) {
     return null;
   }
