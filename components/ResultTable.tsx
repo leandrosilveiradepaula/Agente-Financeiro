@@ -223,8 +223,11 @@ export function ResultTable({ columns, data }: ResultTableProps) {
           />
         </label>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span className="text-sm font-medium text-steel" aria-live="polite">
+            Total retornado: {data.length} {data.length === 1 ? "linha" : "linhas"}
+          </span>
           <span className="text-sm font-medium text-steel">
-            {filteredData.length} de {data.length} linhas
+            {filteredData.length} de {data.length} {data.length === 1 ? "linha" : "linhas"}
           </span>
           <button
             type="button"
