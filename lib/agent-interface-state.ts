@@ -58,6 +58,18 @@ function manualRowSource(raw: unknown): unknown[] | undefined {
   return [record.data, record.rows, result.data, result.rows].find(Array.isArray);
 }
 
+// Normalization falls back to data.length when the count is missing or invalid.
+// For an empty result, that fallback is not evidence of an explicit zero count.
+function hasExplicitZeroRowCount(raw: unknown): boolean {
+  const payload = Array.isArray(raw) ? raw[0] : raw;
+  const record = isRecord(payload) ? payload : {};
+  const result = isRecord(record.result) ? record.result : {};
+
+  return [record.row_count, record.rowCount, result.row_count, result.rowCount].some((value) =>
+    value === 0 || (typeof value === "string" && value.trim() !== "" && Number(value) === 0)
+  );
+}
+
 export function resolveManualWatsonExecution(json: string): ExecutionStateSnapshot {
   const initialState = {
     response: null,
@@ -103,7 +115,8 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
   // An explicit, complete zero-row result with a schema is a valid query result.
   // Missing rows or contradictory metadata must not be presented as an empty result.
   if (!normalized.data.length && !(
-    rowSource && normalized.columns.length && normalized.row_count === 0 && !normalized.truncated
+    rowSource && normalized.columns.length && normalized.row_count === 0 &&
+    hasExplicitZeroRowCount(raw) && !normalized.truncated
   )) {
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
   }
