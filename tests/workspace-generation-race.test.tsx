@@ -392,3 +392,69 @@ describe("pending Watson execution and workspace changes", () => {
     expect(container.textContent).not.toContain("erro obsoleto");
   });
 });
+
+describe("clearing the question", () => {
+  it("does not cancel a pending generation or change its saved question", async () => {
+    const request = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return request.promise;
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta em andamento");
+    click("Gerar SQL");
+    click("Limpar pergunta");
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta em linguagem natural"]')!.value).toBe("");
+    await act(async () => { request.resolve(generation("SELECT pending")); await request.promise; });
+    expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT pending");
+    expect(window.localStorage.getItem("ducklake:query-history:user-1")).toContain("Pergunta em andamento");
+  });
+
+  it("keeps the current SQL, manual result and query history without another request", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT current"));
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta salva no histórico");
+    await act(async () => { click("Gerar SQL"); });
+    click("Colar retorno Watson");
+    const jsonInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(jsonInput, JSON.stringify({ columns: ["nome"], data: [{ nome: "Alfa" }] }));
+      jsonInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    click("Carregar Resultado");
+    const history = window.localStorage.getItem("ducklake:query-history:user-1");
+    expect(history).toContain("Pergunta salva no histórico");
+    expect(container.querySelector("table tbody")?.textContent).toContain("Alfa");
+    const requestCount = fetchMock.mock.calls.length;
+
+    click("Limpar pergunta");
+
+    const question = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta em linguagem natural"]')!;
+    expect(question.value).toBe("");
+    expect(document.activeElement).toBe(question);
+    expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT current");
+    expect(container.querySelector("table tbody")?.textContent).toContain("Alfa");
+    expect(container.textContent).toContain("Pergunta salva no histórico");
+    expect(window.localStorage.getItem("ducklake:query-history:user-1")).toBe(history);
+    expect(fetchMock).toHaveBeenCalledTimes(requestCount);
+  });
+});

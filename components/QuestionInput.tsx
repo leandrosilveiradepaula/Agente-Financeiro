@@ -1,5 +1,5 @@
 import { SendHorizontal } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 type QuestionInputProps = {
   question: string;
@@ -25,6 +25,7 @@ export function QuestionInput({
   onSubmit
 }: QuestionInputProps) {
   const shortcutHintId = useId();
+  const questionRef = useRef<HTMLTextAreaElement>(null);
 
   return (
     <section className="rounded-md border border-slate-200 bg-white p-4 shadow-soft">
@@ -33,6 +34,7 @@ export function QuestionInput({
       </div>
 
       <textarea
+        ref={questionRef}
         aria-label="Pergunta em linguagem natural"
         aria-describedby={shortcutHintId}
         value={question}
@@ -74,19 +76,34 @@ export function QuestionInput({
         />
       </label>
 
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-4 flex flex-col gap-3">
         <p className="min-w-0 text-sm text-steel">
           A pergunta será enviada à orquestração Watson por uma rota interna segura.
         </p>
-        <button
-          type="button"
-          disabled={!canSubmit || isLoading || disabled}
-          onClick={onSubmit}
-          className="inline-flex h-11 min-w-36 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-ledger px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
-        >
-          <SendHorizontal className="h-4 w-4" aria-hidden="true" />
-          {isLoading ? "Gerando..." : "Gerar SQL"}
-        </button>
+        <div className="flex flex-wrap gap-2 sm:self-end">
+          <button
+            type="button"
+            disabled={!canSubmit || isLoading || disabled}
+            onClick={onSubmit}
+            className="inline-flex h-11 min-w-36 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-ledger px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+          >
+            <SendHorizontal className="h-4 w-4" aria-hidden="true" />
+            {isLoading ? "Gerando..." : "Gerar SQL"}
+          </button>
+          {question.length > 0 ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                onQuestionChange("");
+                questionRef.current?.focus();
+              }}
+              className="inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-ink transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
+            >
+              Limpar pergunta
+            </button>
+          ) : null}
+        </div>
       </div>
     </section>
   );
