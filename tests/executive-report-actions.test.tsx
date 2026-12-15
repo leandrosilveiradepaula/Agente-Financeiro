@@ -21,7 +21,7 @@ const summary: ExecutiveSummaryResult = {
   intent: "estouro_orcamento"
 };
 
-function renderActions(backendMarkdown?: string | null) {
+function renderActions(backendMarkdown?: string | null, rowCount = 1, pdfMaxRows?: number) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -32,7 +32,10 @@ function renderActions(backendMarkdown?: string | null) {
         question="Quais as contas que tiveram maiores estouros de orçamento no mês?"
         sql="SELECT * FROM dev_lakehouse.main_gold.resultado LIMIT 100"
         columns={["conta_contabil", "variancia_rs"]}
-        data={[{ conta_contabil: "5.03.01.01.01", variancia_rs: -851264.6 }]}
+        data={Array.from({ length: rowCount }, () => ({
+          conta_contabil: "5.03.01.01.01",
+          variancia_rs: -851264.6
+        }))}
         metadata={{
           agent_version: "v2.0.7.1",
           detected_intent: "estouro_orcamento",
@@ -44,6 +47,13 @@ function renderActions(backendMarkdown?: string | null) {
         }}
         executiveSummary={summary}
         backendMarkdown={backendMarkdown}
+        settings={pdfMaxRows === undefined ? undefined : {
+          pdfMaxRows,
+          pdfMaxColumns: 8,
+          pdfIncludeSql: true,
+          pdfMaxSqlLines: 120,
+          markdownIncludeSql: true
+        }}
       />
     );
   });
@@ -88,6 +98,46 @@ afterEach(() => {
 });
 
 describe("ExecutiveReportActions", () => {
+  it.each([0, 49, 50])("shows the PDF limit without a truncation count for %i rows", (rowCount) => {
+    const view = renderActions(null, rowCount, 50);
+    const button = Array.from(view.querySelectorAll("button")).find((item) =>
+      item.textContent?.includes("Exportar PDF")
+    );
+    const notice = button?.parentElement?.querySelector("p");
+
+    expect(notice?.textContent).toContain("O PDF inclui até as primeiras 50 linhas da tabela");
+    expect(notice?.textContent).not.toContain("Total de linhas carregadas");
+    expect(button?.getAttribute("aria-describedby")).toBe(notice?.id);
+  });
+
+  it.each([51, 75])("shows the actual loaded total next to the PDF action for %i rows", (rowCount) => {
+    const view = renderActions(null, rowCount, 50);
+    const button = Array.from(view.querySelectorAll("button")).find((item) =>
+      item.textContent?.includes("Exportar PDF")
+    );
+    const notice = button?.parentElement?.querySelector("p");
+
+    expect(notice?.textContent).toContain("até as primeiras 50 linhas");
+    expect(notice?.textContent).toContain(`Total de linhas carregadas: ${rowCount}.`);
+    expect(button?.getAttribute("aria-describedby")).toBe(notice?.id);
+  });
+
+  it("reflects the configured and default PDF limits, not just the maximum of 50", () => {
+    let view = renderActions(null, 12, 5);
+    expect(view.textContent).toContain("até as primeiras 5 linhas da tabela");
+    expect(view.textContent).toContain("Total de linhas carregadas: 12.");
+
+    act(() => root?.unmount());
+    view.remove();
+    root = null;
+    container = null;
+
+    view = renderActions(null, 12);
+    expect(view.textContent).toContain("até as primeiras 10 linhas da tabela");
+    expect(view.textContent).toContain("máximo configurável: 50");
+    expect(view.textContent).toContain("Total de linhas carregadas: 12.");
+  });
+
   it("shows only own values for sparse prototype-named columns in the preview", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
