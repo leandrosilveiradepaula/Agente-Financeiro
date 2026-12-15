@@ -105,7 +105,8 @@ describe("manual Watson execution", () => {
 
   it.each([
     { success: true, columns: ["marca", "valor"], data: [], row_count: 0, query_id: "q1" },
-    { result: { columns: ["marca", "valor"], rows: [], rowCount: 0, queryId: "q1" } }
+    { result: { columns: ["marca", "valor"], rows: [], rowCount: 0, queryId: "q1" } },
+    { columns: ["marca", "valor"], rows: [], rowCount: "0", query_id: "q1" }
   ])("loads a complete zero-row result with columns: %j", (payload) => {
     const result = resolveManualWatsonExecution(JSON.stringify(payload));
 
@@ -122,6 +123,10 @@ describe("manual Watson execution", () => {
 
   it.each([
     { columns: ["marca"] },
+    { columns: ["marca"], rows: [] },
+    { columns: ["marca"], rows: [], row_count: "inválido" },
+    { columns: ["marca"], rows: [], row_count: -1 },
+    { result: { columns: ["marca"], data: [], rowCount: null } },
     { columns: ["marca"], rows: [], row_count: 3 },
     { columns: ["marca"], rows: [], truncated: true }
   ])("does not mistake missing or incomplete rows for a zero-row result: %j", (payload) => {
