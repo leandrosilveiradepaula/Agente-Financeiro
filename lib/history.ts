@@ -2,6 +2,35 @@ import type { QueryHistoryItem } from "@/lib/types";
 
 const MAX_HISTORY_ITEMS = 10;
 
+export type QueryHistoryPeriod = "all" | "today" | "7" | "30";
+
+function normalizeSearchText(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Today uses the user's local calendar day; 7 and 30 days are rolling windows.
+export function filterQueryHistory(
+  items: QueryHistoryItem[],
+  query: string,
+  period: QueryHistoryPeriod,
+  now: Date = new Date()
+): QueryHistoryItem[] {
+  const search = normalizeSearchText(query.trim());
+  const end = now.getTime();
+  const start = period === "today"
+    ? new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    : end - Number(period) * 24 * 60 * 60 * 1000;
+
+  return items.filter((item) => {
+    if (search && ![item.pergunta, item.sql].some((text) =>
+      normalizeSearchText(text).includes(search)
+    )) return false;
+    if (period === "all") return true;
+    const date = Date.parse(item.created_at);
+    return Number.isFinite(date) && date >= start && date <= end;
+  });
+}
+
 function getHistoryStorageKey(userId?: string | null) {
   return userId ? `ducklake:query-history:${userId}` : null;
 }

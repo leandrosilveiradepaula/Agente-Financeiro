@@ -1,4 +1,8 @@
+"use client";
+
 import { CheckCircle2, Clock3, FileDown, History, RotateCcw, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { filterQueryHistory, type QueryHistoryPeriod } from "@/lib/history";
 import type { QueryHistoryItem } from "@/lib/types";
 
 type QueryHistoryPanelProps = {
@@ -53,6 +57,13 @@ export function QueryHistoryPanel({
   onRemoveItem = () => undefined,
   onClearHistory = () => undefined
 }: Partial<QueryHistoryPanelProps>) {
+  const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState<QueryHistoryPeriod>("all");
+  const searchId = useId();
+  const periodId = useId();
+  const visibleItems = filterQueryHistory(items, query, period);
+  const filtered = query.trim() !== "" || period !== "all";
+
   return (
     <section className="rounded-md border border-slate-200 bg-white p-4 shadow-soft">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -78,8 +89,42 @@ export function QueryHistoryPanel({
       </div>
 
       {items.length ? (
+        <div className="mb-3 space-y-2">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <label htmlFor={searchId} className="mb-1 block text-sm font-medium text-ink">Pesquisar histórico</label>
+              <input id={searchId} type="search" value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Pergunta ou SQL"
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-ink" />
+            </div>
+            <div>
+              <label htmlFor={periodId} className="mb-1 block text-sm font-medium text-ink">Período</label>
+              <select id={periodId} value={period}
+                onChange={(event) => setPeriod(event.target.value as QueryHistoryPeriod)}
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-ink">
+                <option value="all">Todos os períodos</option>
+                <option value="today">Hoje</option>
+                <option value="7">Últimos 7 dias</option>
+                <option value="30">Últimos 30 dias</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-steel">
+            <span role="status">{visibleItems.length} de {items.length} consultas</span>
+            {filtered ? (
+              <button type="button" onClick={() => { setQuery(""); setPeriod("all"); }}
+                className="rounded-md px-2 py-1 font-semibold text-lake underline">
+                Limpar filtros
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {visibleItems.length ? (
         <div className="flex max-h-[360px] flex-col gap-2 overflow-auto pr-1">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <div
               key={item.id}
               className="rounded-md border border-slate-200 bg-slate-50 p-3 transition hover:border-blue-300 hover:bg-blue-50"
@@ -151,7 +196,7 @@ export function QueryHistoryPanel({
         </div>
       ) : (
         <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-6 text-steel">
-          Nenhuma pergunta no histórico ainda.
+          {items.length ? "Nenhuma consulta corresponde aos filtros." : "Nenhuma pergunta no histórico ainda."}
         </div>
       )}
     </section>
