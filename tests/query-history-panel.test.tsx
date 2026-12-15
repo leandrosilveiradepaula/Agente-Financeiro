@@ -6,6 +6,7 @@ import type { QueryHistoryItem } from "@/lib/types";
 
 let root: Root | null = null;
 let container: HTMLDivElement;
+const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 
 const recent: QueryHistoryItem = {
   id: "recent", pergunta: "Receita líquida", sql: "SELECT região",
@@ -46,6 +47,10 @@ afterEach(() => {
   if (root) act(() => root!.unmount());
   root = null;
   container?.remove();
+  vi.useRealTimers();
+  if (clipboardDescriptor) Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+  else Reflect.deleteProperty(navigator, "clipboard");
+  localStorage.removeItem("ducklake:query-history:test-user");
 });
 
 describe("QueryHistoryPanel filters", () => {
@@ -74,5 +79,61 @@ describe("QueryHistoryPanel filters", () => {
     render([]);
     expect(container.textContent).toContain("Nenhuma pergunta no histórico ainda.");
     expect(container.textContent).not.toContain("Nenhuma consulta corresponde aos filtros.");
+  });
+});
+
+describe("QueryHistoryPanel SQL copy", () => {
+  it("copies the chosen item's exact SQL, confirms temporarily and leaves history actions untouched", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const item = { ...old, sql: "  SELECT despesas;\n" };
+    const saved = JSON.stringify([recent, item]);
+    localStorage.setItem("ducklake:query-history:test-user", saved);
+    const calls = render([recent, item]);
+    const buttons = Array.from(container.querySelectorAll("button"))
+      .filter((button) => button.textContent?.trim() === "Copiar SQL");
+    expect(buttons).toHaveLength(2);
+    await act(async () => { buttons[1].click(); });
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(writeText).toHaveBeenCalledWith(item.sql);
+    expect(buttons[1].parentElement?.textContent).toContain("SQL copiada");
+    expect(buttons[0].parentElement?.textContent).not.toContain("SQL copiada");
+    expect(calls.onSelectItem).not.toHaveBeenCalled();
+    expect(calls.onRemoveItem).not.toHaveBeenCalled();
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+    expect(localStorage.getItem("ducklake:query-history:test-user")).toBe(saved);
+    act(() => { vi.advanceTimersByTime(2500); });
+    expect(container.textContent).not.toContain("SQL copiada");
+    expect(container.textContent).toContain("2 de 2 consultas");
+  });
+
+  it("reports copy failure without changing history and allows retry", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const saved = JSON.stringify([recent]);
+    localStorage.setItem("ducklake:query-history:test-user", saved);
+    const calls = render([recent]);
+    await act(async () => { click("Copiar SQL"); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível copiar a SQL");
+    expect(container.textContent).toContain(recent.pergunta);
+    expect(container.textContent).not.toContain("SQL copiada");
+    expect(calls.onSelectItem).not.toHaveBeenCalled();
+    expect(calls.onRemoveItem).not.toHaveBeenCalled();
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+    expect(localStorage.getItem("ducklake:query-history:test-user")).toBe(saved);
+    await act(async () => { click("Copiar SQL"); });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).toContain("SQL copiada");
+  });
+
+  it("reports an unavailable clipboard and hides copy for empty SQL", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render([recent, { ...old, sql: "" }, { ...old, id: "blank", sql: "  \n" }]);
+    expect(Array.from(container.querySelectorAll("button"))
+      .filter((button) => button.textContent?.trim() === "Copiar SQL")).toHaveLength(1);
+    await act(async () => { click("Copiar SQL"); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível copiar a SQL");
+    expect(container.textContent).toContain("3 de 3 consultas");
   });
 });

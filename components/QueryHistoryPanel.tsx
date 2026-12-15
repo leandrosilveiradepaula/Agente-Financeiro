@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2, Clock3, FileDown, History, RotateCcw, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { CheckCircle2, Clock3, Copy, FileDown, History, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { filterQueryHistory, type QueryHistoryPeriod } from "@/lib/history";
 import type { QueryHistoryItem } from "@/lib/types";
 
@@ -49,6 +49,49 @@ function cacheStatusLabel(item: QueryHistoryItem) {
   }
 
   return item.cache_hit ? "cache hit" : "cache miss";
+}
+
+function CopySqlButton({ sql }: { sql: string }) {
+  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "error">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  async function copySql() {
+    if (timer.current) clearTimeout(timer.current);
+    setStatus("copying");
+    try {
+      await navigator.clipboard.writeText(sql);
+      if (!mounted.current) return;
+      setStatus("copied");
+      timer.current = setTimeout(() => setStatus("idle"), 2500);
+    } catch {
+      if (mounted.current) setStatus("error");
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        disabled={status === "copying"}
+        onClick={(event) => { event.stopPropagation(); void copySql(); }}
+        className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-ink transition hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
+      >
+        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        Copiar SQL
+      </button>
+      {status === "copied" ? <span role="status" className="text-xs text-emerald-700">SQL copiada</span> : null}
+      {status === "error" ? <span role="alert" className="text-xs text-rose-700">Não foi possível copiar a SQL. Tente novamente.</span> : null}
+    </div>
+  );
 }
 
 export function QueryHistoryPanel({
@@ -182,6 +225,7 @@ export function QueryHistoryPanel({
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Recarregar
                 </button>
+                {item.sql?.trim() ? <CopySqlButton key={item.sql} sql={item.sql} /> : null}
                 <button
                   type="button"
                   onClick={() => onRemoveItem(item.id)}
