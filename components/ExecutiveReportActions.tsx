@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, Download, Eye, FileDown } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   exportExecutivePdf,
   type ExecutiveReportMetadata
@@ -49,6 +49,8 @@ export function ExecutiveReportActions({
   const [downloaded, setDownloaded] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const pdfLimitId = useId();
+  const pdfMaxRows = settings?.pdfMaxRows ?? 10;
   const previewColumns = prioritizePresentationColumns(columns, settings?.pdfMaxColumns ?? 8);
 
   function getMarkdownReport() {
@@ -106,15 +108,22 @@ export function ExecutiveReportActions({
           <h3 className="text-sm font-semibold text-ink">Relatório executivo</h3>
           <p className="mt-1 text-sm text-steel">Revise, copie ou exporte a análise em PDF.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={exportPdf}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-ledger px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Exportar PDF
-          </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={exportPdf}
+              aria-describedby={pdfLimitId}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-ledger px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Exportar PDF
+            </button>
+            <p id={pdfLimitId} className="max-w-60 text-xs text-steel">
+              O PDF inclui até as primeiras {pdfMaxRows} linhas da tabela (máximo configurável: 50).
+              {data.length > pdfMaxRows ? ` Total de linhas carregadas: ${data.length}.` : null}
+            </p>
+          </div>
           <button
             type="button"
             onClick={copyReport}
