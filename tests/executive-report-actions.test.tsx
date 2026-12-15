@@ -88,6 +88,38 @@ afterEach(() => {
 });
 
 describe("ExecutiveReportActions", () => {
+  it("shows only own values for sparse prototype-named columns in the preview", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const rows = [
+      JSON.parse('{"nome":"Ausente"}'),
+      JSON.parse('{"nome":"Presente","toString":"texto","constructor":0,"__proto__":false,"hasOwnProperty":null}')
+    ];
+
+    act(() => {
+      root!.render(
+        <ExecutiveReportActions
+          question="Pergunta"
+          sql=""
+          columns={["nome", "toString", "constructor", "__proto__", "hasOwnProperty"]}
+          data={rows}
+          metadata={{}}
+          executiveSummary={summary}
+        />
+      );
+    });
+    clickButton("Visualizar relatório");
+
+    const cells = Array.from(container.querySelectorAll("tbody tr"), (row) =>
+      Array.from(row.querySelectorAll("td"), (cell) => cell.textContent)
+    );
+    expect(cells).toEqual([
+      ["Ausente", "", "", "", ""],
+      ["Presente", "texto", "0", "false", ""]
+    ]);
+  });
+
   it("copies backendMarkdown when provided", async () => {
     const backendMarkdown = "# Agente SQL Financeiro DuckLake — Relatório Executivo\n\nbackend";
     renderActions(backendMarkdown);

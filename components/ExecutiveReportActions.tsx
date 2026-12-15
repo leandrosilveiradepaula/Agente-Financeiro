@@ -220,7 +220,7 @@ export function ExecutiveReportActions({
                       <tr key={index}>
                         {previewColumns.map((column) => (
                           <td key={column} className="px-2 py-2">
-                            {String(row[column] ?? "")}
+                            {Object.prototype.hasOwnProperty.call(row, column) ? String(row[column] ?? "") : ""}
                           </td>
                         ))}
                       </tr>
