@@ -367,7 +367,8 @@ function drawSql(doc: jsPDF, y: number, sql: string, maxSqlLines: number) {
   doc.setFontSize(8);
   doc.setTextColor(...theme.ink);
 
-  const sqlLines = (sql || "-- SQL não informada").split(/\r?\n/);
+  // Count all common line endings, including standalone CR from pasted text.
+  const sqlLines = (sql || "-- SQL não informada").split(/\r\n|\r|\n/);
   const truncated = sqlLines.length > maxSqlLines;
   const sqlPreview = truncated
     ? `${sqlLines.slice(0, maxSqlLines).join("\n")}\n...`
