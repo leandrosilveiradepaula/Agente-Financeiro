@@ -358,6 +358,44 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it.each(["\n", "\r\n", "\r"])("limits SQL preview lines with %j line endings", (ending) => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: ["SELECT 1;", "SELECT 2;", "SELECT 3;"].join(ending),
+      columns: [],
+      data: [],
+      metadata: {},
+      executiveSummary: { title: "Resumo", paragraphs: [], highlights: [] },
+      settings: { pdfMaxRows: 10, pdfMaxColumns: 8, pdfIncludeSql: true, pdfMaxSqlLines: 2 }
+    });
+
+    const texts = mocks.texts.map((entry) => entry.text);
+    expect(texts).toContain("SELECT 1;");
+    expect(texts).toContain("SELECT 2;");
+    expect(texts).toContain("...");
+    expect(texts).not.toContain("SELECT 3;");
+    expect(texts).toContain("SQL truncada para visualização. SQL completa disponível na interface.");
+  });
+
+  it("keeps an untruncated SQL preview with mixed line endings", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "SELECT 1;\rSELECT 2;\r\nSELECT 3;\nSELECT 4;",
+      columns: [],
+      data: [],
+      metadata: {},
+      executiveSummary: { title: "Resumo", paragraphs: [], highlights: [] },
+      settings: { pdfMaxRows: 10, pdfMaxColumns: 8, pdfIncludeSql: true, pdfMaxSqlLines: 4 }
+    });
+
+    const texts = mocks.texts.map((entry) => entry.text);
+    for (const line of ["SELECT 1;", "SELECT 2;", "SELECT 3;", "SELECT 4;"]) {
+      expect(texts).toContain(line);
+    }
+    expect(texts).not.toContain("...");
+    expect(texts).not.toContain("SQL truncada para visualização. SQL completa disponível na interface.");
+  });
+
   it("uses the real loaded row count in the header while visually limiting the table", () => {
     exportExecutivePdf({
       question: "Pergunta",
