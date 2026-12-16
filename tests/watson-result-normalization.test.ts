@@ -68,6 +68,16 @@ describe("normalizeWatsonResult", () => {
     }
   );
 
+  it.each([
+    [{ truncated: false, result: { truncated: true } }, true],
+    [{ truncated: true, result: { truncated: false } }, true],
+    [{ truncated: false, result: { truncated: false } }, false],
+    [{ result: { truncated: true } }, true],
+    [{}, false]
+  ])("preserves explicit truncation from either level: %j", (payload, expected) => {
+    expect(normalizeWatsonResult(payload).truncated).toBe(expected);
+  });
+
   it("preserves valid primary numeric metadata, including zero", () => {
     const result = normalizeWatsonResult({
       ...metadataWithValidAliases,
