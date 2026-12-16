@@ -31,6 +31,7 @@ import { ManualWatsonResultInput } from "@/components/ManualWatsonResultInput";
 import { QueryHistoryPanel } from "@/components/QueryHistoryPanel";
 import { QuestionInput } from "@/components/QuestionInput";
 import { ResultModeTabs, type ResultMode } from "@/components/ResultModeTabs";
+import { ResultCompletenessWarning } from "@/components/ResultCompletenessWarning";
 import { ResultTable } from "@/components/ResultTable";
 import { SqlEditor } from "@/components/SqlEditor";
 import { StatusCards } from "@/components/StatusCards";
@@ -1487,6 +1488,8 @@ export default function Home() {
                   </div>
                 </div>
               ) : null}
+
+              <ResultCompletenessWarning result={execution.response} />
 
               {execution.response?.data.length ? (
                 <ExecutiveSummary

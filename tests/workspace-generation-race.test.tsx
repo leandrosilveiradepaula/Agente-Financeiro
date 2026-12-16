@@ -107,6 +107,37 @@ describe("pending SQL generation and workspace changes", () => {
     expect(container.querySelector('[data-testid="sql"]')?.textContent).toBe("SELECT current");
   });
 
+  it("shows and clears the incomplete-result warning as manual results change", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+    await act(async () => { root.render(<Home />); });
+    click("Colar retorno Watson");
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="JSON retornado pelo Watson"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    function load(rowCount: number) {
+      act(() => {
+        setter.call(input, JSON.stringify({ columns: ["valor"], rows: [{ valor: 42 }], row_count: rowCount }));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      click("Carregar Resultado");
+    }
+
+    load(33);
+    expect(container.textContent).toContain("1 de 33 linhas informadas foram carregadas");
+    expect(container.querySelector("table tbody")?.textContent).toContain("42");
+    load(1);
+    expect(container.textContent).not.toContain("Resultado parcial:");
+    expect(container.querySelector("table tbody")?.textContent).toContain("42");
+  });
+
   it("resets table controls when a different manual result is loaded", async () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
       switch (String(input)) {
