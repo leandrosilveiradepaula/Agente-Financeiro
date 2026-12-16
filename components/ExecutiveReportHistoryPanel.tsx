@@ -6,6 +6,7 @@ import {
   createExecutiveReportMarkdownFilename,
   downloadMarkdownFile
 } from "@/lib/executive-report-markdown";
+import { reportHistoryRowCountLabel } from "@/lib/executive-report-history";
 import type { ExecutiveReportHistoryItem } from "@/lib/types";
 
 type ExecutiveReportHistoryPanelProps = {
@@ -254,7 +255,7 @@ export function ExecutiveReportHistoryPanel({
                   {formatDate(item.generated_at)}
                 </span>
                 <span className="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">
-                  {item.row_count ?? 0} linhas
+                  {reportHistoryRowCountLabel(item.row_count)}
                 </span>
               </div>
               <h3 className="break-words text-sm font-semibold text-ink">{item.summary.title || "Relatório executivo"}</h3>

@@ -2,6 +2,11 @@ import type { ExecutiveReportHistoryItem } from "@/lib/types";
 
 const MAX_EXECUTIVE_REPORT_HISTORY_ITEMS = 30;
 
+// Older reports may not have a recorded row count; absence is not a zero-row result.
+export function reportHistoryRowCountLabel(rowCount: number | null | undefined): string {
+  return rowCount == null ? "Linhas não informadas" : `${rowCount} linhas`;
+}
+
 function getExecutiveReportHistoryStorageKey(userId?: string | null) {
   return userId ? `ducklake:report-history:${userId}` : null;
 }
