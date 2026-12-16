@@ -6,6 +6,14 @@ import type { ResultRow } from "@/lib/types";
 const textCollator = new Intl.Collator("pt-BR", { numeric: false });
 
 function comparableNumber(value: ResultRow[string], column: string): number | null {
+  // Ranking positions can arrive as strings from Watson. Treat valid positions
+  // like numeric ranks, while leaving identifiers and invalid positions alone.
+  if (isRankingDisplayColumn(column) && typeof value === "string" &&
+      !hasExplicitReportCurrency(value) && !hasExplicitReportPercent(value)) {
+    const position = parseReportNumber(value);
+    return position !== null && Number.isSafeInteger(position) && position > 0 ? position : null;
+  }
+
   if (typeof value === "number" && Number.isFinite(value)) {
     return isPercentageDisplayColumn(column) ? toPercentagePoints(value) : value;
   }

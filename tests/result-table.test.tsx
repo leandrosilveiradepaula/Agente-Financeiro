@@ -382,6 +382,29 @@ describe("interactive result analysis", () => {
     expect(csv).toBe("nome;variacao_perc\ninválido;não informado\nnoventa;0.9\ndois texto;2%\ndois número;2\nmenos meio;\"(0,50%)\"\nausente;");
   });
 
+  it("sorts textual ranking positions with numeric ranks and exports their original values", async () => {
+    const view = render(
+      <ResultTable
+        columns={["nome", "ranking_geral"]}
+        data={[
+          { nome: "dez", ranking_geral: "10" },
+          { nome: "dois texto", ranking_geral: "2" },
+          { nome: "dois número", ranking_geral: 2 },
+          { nome: "primeiro", ranking_geral: "1,0" },
+          { nome: "ausente", ranking_geral: null }
+        ]}
+      />
+    );
+
+    click(buttonNamed(view, "Ordenar por ranking_geral"));
+    expect(rowNames(view)).toEqual(["primeiro", "dois texto", "dois número", "dez", "ausente"]);
+    click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+    const csv = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(csv).toBe('nome;ranking_geral\nprimeiro;"1,0"\ndois texto;2\ndois número;2\ndez;10\nausente;');
+    click(buttonNamed(view, "Ordenar por ranking_geral"));
+    expect(rowNames(view)).toEqual(["dez", "dois texto", "dois número", "primeiro", "ausente"]);
+  });
+
   it("sorts formatted currency with numeric amounts and exports the original values", async () => {
     const column = "valor_rs";
     const data = [
