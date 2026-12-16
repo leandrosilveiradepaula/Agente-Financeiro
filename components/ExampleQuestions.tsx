@@ -25,7 +25,11 @@ export function ExampleQuestions({ onSelectQuestion }: ExampleQuestionsProps) {
           <button
             key={question}
             type="button"
-            onClick={() => onSelectQuestion(question)}
+            onClick={() => {
+              onSelectQuestion(question);
+              // QuestionInput is a sibling; use its accessible label to return focus to it.
+              document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta em linguagem natural"]')?.focus();
+            }}
             className="rounded-md border border-slate-200 bg-slate-50 px-3 py-3 text-left text-sm leading-5 text-ink transition hover:border-blue-300 hover:bg-blue-50"
           >
             {question}
