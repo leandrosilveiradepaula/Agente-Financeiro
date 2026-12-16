@@ -95,10 +95,13 @@ const METADATA_LABELS = {
 function formatDate(value: string | null | undefined) {
   if (!value) return "-";
 
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Data indisponível";
+
   return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short"
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function statusLabel(status: string) {
