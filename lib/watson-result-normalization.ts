@@ -43,10 +43,6 @@ function truncationFlag(value: unknown): boolean {
   return Boolean(value);
 }
 
-function explicitlyTruncated(value: unknown): boolean {
-  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
-}
-
 function isResultRow(value: unknown): value is ResultRow {
   if (!isRecord(value)) {
     return false;
@@ -212,8 +208,9 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     // locally rejected results must not feed the table or executive summary.
     data: upstreamSuccess && invalidRows ? [] : data,
     raw,
-    // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
-    truncated: explicitlyTruncated(result.truncated) || truncationFlag(record.truncated ?? result.truncated),
+    // Apply the same conservative interpretation to both envelopes: a false
+    // wrapper flag cannot hide a nested indication of truncation.
+    truncated: truncationFlag(record.truncated) || truncationFlag(result.truncated),
     error_message: errorMessage,
     relatorio_executivo: relatorioExecutivo,
     executive_summary: executiveSummary,

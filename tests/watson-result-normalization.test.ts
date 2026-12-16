@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeWatsonResult } from "@/lib/watson-result-normalization";
+import { resultCompletenessWarning } from "@/lib/result-completeness";
 
 describe("normalizeWatsonResult", () => {
   it.each([
@@ -121,6 +122,27 @@ describe("normalizeWatsonResult", () => {
   ])("interprets serialized truncation flags without hiding nested truncation: %j", (payload, expected) => {
     expect(normalizeWatsonResult(payload).truncated).toBe(expected);
   });
+
+  it.each([1, "unknown", { reported: true }])(
+    "does not hide a conservatively interpreted nested truncation flag %j behind a false wrapper",
+    (nestedFlag) => {
+      const rows = [{ valor: 10 }];
+      const result = normalizeWatsonResult({
+        success: true,
+        truncated: false,
+        result: { truncated: nestedFlag, rows }
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual(rows);
+      expect(result.truncated).toBe(true);
+      expect(resultCompletenessWarning({
+        loadedRows: result.data.length,
+        rowCount: result.row_count,
+        truncated: result.truncated
+      })).toContain("sinalizado como truncado");
+    }
+  );
 
   it("preserves valid primary numeric metadata, including zero", () => {
     const result = normalizeWatsonResult({
