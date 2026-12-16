@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 type AccordionSectionProps = {
   title: string;
@@ -18,6 +18,7 @@ export function AccordionSection({
   children
 }: AccordionSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
 
   return (
     <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-soft">
@@ -26,6 +27,7 @@ export function AccordionSection({
         onClick={() => setOpen((current) => !current)}
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50"
         aria-expanded={open}
+        aria-controls={open ? contentId : undefined}
       >
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-ink">{title}</span>
@@ -37,7 +39,7 @@ export function AccordionSection({
         />
       </button>
 
-      {open ? <div className="border-t border-slate-200 bg-slate-50 p-3">{children}</div> : null}
+      {open ? <div id={contentId} className="border-t border-slate-200 bg-slate-50 p-3">{children}</div> : null}
     </section>
   );
 }
