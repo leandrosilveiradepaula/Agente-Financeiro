@@ -39,6 +39,19 @@ describe("result table percentage sorting", () => {
     expect(compareResultValues("10", "2", "ascending", "codigo")).toBeLessThan(0);
   });
 
+  it("treats invalid numeric ranks like invalid textual ranks", () => {
+    for (const invalid of [0, -2, 0.5, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      for (const direction of ["ascending", "descending"] as const) {
+        const expectedSign = direction === "ascending" ? 1 : -1;
+        expect(Math.sign(compareResultValues(invalid, 1, direction, "ranking_geral"))).toBe(expectedSign);
+        expect(Math.sign(compareResultValues(String(invalid), 1, direction, "ranking_geral"))).toBe(expectedSign);
+        expect(Math.sign(compareResultValues(1, invalid, direction, "ranking_geral"))).toBe(-expectedSign);
+      }
+    }
+    expect(compareResultValues(2, "10", "ascending", "ranking_geral")).toBeLessThan(0);
+    expect(compareResultValues(0.5, 1, "ascending", "valor")).toBeLessThan(0);
+  });
+
   it("does not coerce unmarked, contradictory, malformed or ranking strings as currency", () => {
     expect(compareResultValues("10", "2", "ascending", "valor_rs")).toBeLessThan(0);
     expect(compareResultValues("R$ 10", "R$ 2", "ascending", "codigo")).toBeLessThan(0);
