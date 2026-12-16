@@ -1017,6 +1017,43 @@ describe("generateExecutiveSummary", () => {
     ]);
   });
 
+  it.each([
+    [0.5, "50,00%"],
+    ["0,50%", "0,50%"]
+  ] as const)("formats percentage-named ranking metrics consistently for %j", (metric, expected) => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_percentage", "percentage"],
+      data: [{ entidade: "Alfa", ranking_percentage: 1, percentage: metric }]
+    });
+
+    expect(summary.highlights).toEqual([
+      `ranking_percentage: liderança na posição 1 para Alfa, com percentage de ${expected}.`
+    ]);
+  });
+
+  it("formats a percentage-named financial metric rather than a plain number", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_margem", "margem_percentage"],
+      data: [{ entidade: "Alfa", ranking_margem: 1, margem_percentage: 0.5 }]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_margem: liderança na posição 1 para Alfa, com margem_percentage de 50,00%."
+    ]);
+  });
+
+  it("does not convert currency in a percentage-named ranking metric", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["entidade", "ranking_margem", "margem_percentage"],
+      data: [
+        { entidade: "Alfa", ranking_margem: 1, margem_percentage: "R$ 50,00" },
+        { entidade: "Beta", ranking_margem: 2, margem_percentage: 0.2 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual(["ranking_margem: liderança na posição 1 para Alfa."]);
+  });
+
   it("does not format a ranking leader's currency amount as a percentage", () => {
     const summary = generateExecutiveSummary({
       columns: ["entidade", "ranking_margem", "margem_perc_rol"],
