@@ -82,7 +82,11 @@ export function ExecutiveSummary({
             <h3 className="text-lg font-semibold text-ink">Resumo executivo</h3>
           </div>
           <p className="mt-1 text-sm text-steel">
-            Interpretação automática baseada no resultado carregado
+            {usesBackendSummary
+              ? "Resumo recebido do backend"
+              : hasResultRows
+                ? "Interpretação automática baseada no resultado carregado"
+                : "Análise gerada localmente para o resultado sem linhas"}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
