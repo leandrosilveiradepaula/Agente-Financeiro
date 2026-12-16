@@ -20,7 +20,11 @@ export function ManualWatsonResultInput({
       <textarea
         aria-label="JSON retornado pelo Watson"
         value={value}
-        onChange={(event) => onValueChange(event.target.value)}
+        onChange={(event) => {
+          const input = event.target.value;
+          // JSON.parse rejects a leading BOM; leave all other characters untouched.
+          onValueChange(input.startsWith("\uFEFF") ? input.slice(1) : input);
+        }}
         placeholder="Cole aqui o JSON retornado pelo Watson..."
         className="min-h-52 w-full resize-y rounded-md border border-slate-300 bg-white p-3 font-mono text-sm leading-6 text-ink placeholder:font-sans placeholder:text-slate-400"
       />
