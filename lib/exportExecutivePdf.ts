@@ -117,8 +117,11 @@ function formatPdfTableValue(column: string, value: unknown): string {
   }
 
   if (isPercentageDisplayColumn(normalizedColumn)) {
-    // Currency amounts are not percentages, even if they can be parsed as numbers.
-    return numericValue === null || hasExplicitReportCurrency(value)
+    // Unmarked strings have an ambiguous unit: unlike numeric values, they
+    // may already be percentage points. Preserve them as the table does.
+    // Currency amounts are not percentages, even if they can be parsed.
+    return numericValue === null || hasExplicitReportCurrency(value) ||
+      (typeof value === "string" && !hasExplicitReportPercent(value))
       ? truncatePdfText(text)
       : formatPercent(numericValue, hasExplicitReportPercent(value) ? "percent" : "auto");
   }
