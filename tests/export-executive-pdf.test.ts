@@ -348,6 +348,19 @@ describe("exportExecutivePdf", () => {
     }
   );
 
+  it("keeps a non-percentage field containing perc numeric in the PDF table", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["margem_percurso", "variacao_perc"],
+      data: [{ margem_percurso: 0.5, variacao_perc: 0.5 }],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([["0,5", "50,00%"]]);
+  });
+
   it("formats the percentual_variacao alias as percentages in the PDF table", () => {
     exportExecutivePdf({
       question: "Pergunta",

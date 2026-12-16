@@ -42,10 +42,14 @@ export function isRankingDisplayColumn(column: string): boolean {
 
 export function isPercentageDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
+  // Recognize perc as a token, including camelCase, without treating words
+  // such as "percurso" as percentages. Keep the percentual alias and %.
+  const tokens = column.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
   // Rankings are positions even when named after a percentage or currency metric.
   // Currency formatting takes precedence over percentages for other columns.
   return !isRankingDisplayColumn(column) && !normalizedColumn.endsWith("_rs") &&
-    (normalizedColumn.includes("perc") || normalizedColumn.includes("%"));
+    (/(^|[^a-z0-9])perc($|[^a-z0-9])/.test(tokens) ||
+      normalizedColumn.includes("percentual") || normalizedColumn.includes("%"));
 }
 
 export function formatCellValue(column: string, value: unknown): string {
@@ -83,8 +87,7 @@ export function isNumericDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
   return (
     normalizedColumn.endsWith("_rs") ||
-    normalizedColumn.includes("perc") ||
-    normalizedColumn.includes("%") ||
+    isPercentageDisplayColumn(column) ||
     isRankingDisplayColumn(column)
   );
 }
