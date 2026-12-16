@@ -264,6 +264,36 @@ describe("pending SQL generation and workspace changes", () => {
 });
 
 describe("pending Watson execution and workspace changes", () => {
+  it.each([
+    { error: "Informe a pergunta original para executar no Watson.", shown: "Informe a pergunta original para executar no Watson." },
+    { error: "detalhes internos do serviço", shown: "Não foi possível concluir esta etapa." }
+  ])("shows a safe error for an HTTP failure instead of reporting missing configuration", async ({ error, shown }) => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      switch (String(input)) {
+        case "/api/auth/session": return Promise.resolve(response({ authenticated: true, user: { id: "user-1" } }));
+        case "/api/account/policy": return Promise.resolve(response({ success: true, policy: {
+          can_generate_sql: true, can_execute_sql: true, can_view_sql: true, can_view_own_runs: true
+        } }));
+        case "/api/history/runs": return Promise.resolve(response({ items: [] }));
+        case "/api/generate-sql": return Promise.resolve(generation("SELECT current"));
+        case "/api/execute-watson": return Promise.resolve({ ok: false, json: async () => ({ success: false, error_message: error }) } as Response);
+        default: throw new Error(`Unexpected fetch: ${String(input)}`);
+      }
+    }));
+    await act(async () => { root.render(<Home />); });
+    setQuestion("Pergunta original");
+    await act(async () => { click("Gerar SQL"); });
+    setQuestion("");
+    const execute = Array.from(container.querySelectorAll("button"))
+      .filter((item) => item.textContent?.trim() === "Executar no Watson").at(-1)!;
+    expect(execute.disabled).toBe(false);
+    await act(async () => { execute.click(); });
+    expect(container.textContent).toContain(shown);
+    expect(container.textContent).not.toContain("Execução automática ainda não configurada");
+    expect(container.textContent).not.toContain("detalhes internos do serviço");
+    expect(container.textContent).not.toContain("Executando...");
+  });
+
   it.each(["clear", "history", "generation", "manual"] as const)(
     "ignores an obsolete result after %s",
     async (action) => {

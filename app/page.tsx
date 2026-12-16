@@ -920,11 +920,15 @@ export default function Home() {
 
       if (!response.ok) {
         const message = (data as ExecuteWatsonResponse & { message?: string }).message;
-        throw new Error(
-          message ||
-            data.error_message ||
-            friendlyPolicyError(data.error, data.error || "Erro ao executar no Watson.")
-        );
+        setExecution({
+          response: null,
+          isLoading: false,
+          error: message || data.error_message ||
+            friendlyPolicyError(data.error, data.error || "Erro ao executar no Watson."),
+          message: "",
+          source: "automatico"
+        });
+        return;
       }
 
       if (!data.success) {
