@@ -29,14 +29,14 @@ export function prioritizePresentationColumns(columns: string[], maxColumns: num
   const limit = Math.max(0, Math.trunc(maxColumns));
   if (limit === 0) return [];
 
-  const byNormalizedName = new Map(
-    columns.map((column) => [normalizeColumnName(column), column] as const)
+  // Distinct result fields can differ only in case or surrounding whitespace.
+  // Keep every matching field in input order within its priority group rather
+  // than allowing a normalized-name map to overwrite earlier fields.
+  const priorityNames = new Set(PRESENTATION_COLUMN_PRIORITY);
+  const prioritized = PRESENTATION_COLUMN_PRIORITY.flatMap((name) =>
+    columns.filter((column) => normalizeColumnName(column) === name)
   );
-  const prioritized = PRESENTATION_COLUMN_PRIORITY.map((column) =>
-    byNormalizedName.get(column)
-  ).filter((column): column is string => Boolean(column));
-  const prioritizedSet = new Set(prioritized);
-  const remaining = columns.filter((column) => !prioritizedSet.has(column));
+  const remaining = columns.filter((column) => !priorityNames.has(normalizeColumnName(column)));
 
   return [...prioritized, ...remaining].slice(0, limit);
 }

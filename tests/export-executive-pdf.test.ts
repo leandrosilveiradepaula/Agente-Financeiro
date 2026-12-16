@@ -109,6 +109,21 @@ describe("exportExecutivePdf", () => {
       (tableTitle.page === lastCard.page && tableTitle.y > lastCard.y + lastCard.height)).toBe(true);
   });
 
+  it("retains distinct case-sensitive priority fields and values within the PDF column limit", () => {
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: ["MARCA", "marca", "setor"],
+      data: [{ MARCA: "Alfa", marca: "Beta", setor: "Vendas" }],
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] },
+      settings: { pdfMaxRows: 10, pdfMaxColumns: 2, pdfIncludeSql: false, pdfMaxSqlLines: 20 }
+    });
+
+    expect(mocks.autoTable.mock.calls[1][1].head).toEqual([["MARCA", "marca"]]);
+    expect(mocks.autoTable.mock.calls[1][1].body).toEqual([["Alfa", "Beta"]]);
+  });
+
   it("renders sparse prototype-named columns as empty while preserving actual row values", () => {
     const data = [
       JSON.parse('{"valor":1}'),

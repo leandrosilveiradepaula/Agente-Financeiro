@@ -35,4 +35,15 @@ describe("prioritizePresentationColumns", () => {
 
     expect(prioritizePresentationColumns(columns, 2)).toEqual(["Tipo_Ranking", "Realizado_RS"]);
   });
+
+  it("prioritizes all distinct fields sharing a normalized name in input order", () => {
+    const columns = ["observacao", "MARCA", " marca ", "marca", "setor"];
+    const original = [...columns];
+
+    expect(prioritizePresentationColumns(columns, 3)).toEqual(["MARCA", " marca ", "marca"]);
+    expect(prioritizePresentationColumns(columns, 5)).toEqual([
+      "MARCA", " marca ", "marca", "setor", "observacao"
+    ]);
+    expect(columns).toEqual(original);
+  });
 });
