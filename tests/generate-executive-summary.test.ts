@@ -7,6 +7,35 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("uses populated dimension labels when preferred labels contain only whitespace", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["grupo_dre", "setor", "realizado_rs", "orcado_rs", "variancia_rs"],
+      data: [
+        { grupo_dre: " \t", setor: "Logística", realizado_rs: 70, orcado_rs: 100, variancia_rs: -30 },
+        { grupo_dre: "\u00a0", setor: "  ", realizado_rs: 110, orcado_rs: 100, variancia_rs: 10 }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("em Logística,");
+    expect(summary.highlights.join(" ")).toContain("linha não identificada");
+  });
+
+  it("falls back from blank ranking labels without losing zero or false labels", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "entidade", "ranking_geral"],
+      data: [
+        { marca: " ", entidade: "Alfa", ranking_geral: 1 },
+        { marca: 0, entidade: "Beta", ranking_geral: 1 },
+        { marca: false, entidade: "Gama", ranking_geral: 1 },
+        { marca: "\t", entidade: " ", ranking_geral: 1 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_geral: liderança na posição 1 para Alfa, 0, false, linha 4."
+    ]);
+  });
+
   it("does not substitute a different case-sensitive column for missing or null variance values", () => {
     const columns = ["centro_custo", "variancia_rs", "VARIANCIA_RS"];
     const data = [

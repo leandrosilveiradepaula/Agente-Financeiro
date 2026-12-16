@@ -112,7 +112,11 @@ function value(row: ResultRow | undefined, column?: string): ResultRow[string] {
 
 function text(row: ResultRow | undefined, column?: string, fallback = "não informado") {
   const raw = value(row, column);
-  return raw === null || raw === undefined || raw === "" ? fallback : String(raw);
+  // Padded empty dimensions are missing just like empty strings. Otherwise they
+  // hide useful fallback labels and can leave executive highlights blank.
+  return raw === null || raw === undefined || (typeof raw === "string" && !raw.trim())
+    ? fallback
+    : String(raw);
 }
 
 function isPercentageColumn(column: string) {
