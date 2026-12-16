@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExecutiveReportHistoryPanel } from "@/components/ExecutiveReportHistoryPanel";
+import { readExecutiveReportHistory } from "@/lib/executive-report-history";
 import type { ExecutiveReportHistoryItem } from "@/lib/types";
 
 let root: Root | null = null;
@@ -51,6 +52,28 @@ afterEach(() => {
 });
 
 describe("Executive report library", () => {
+  it("distinguishes missing row counts from zero and populated counts in saved reports", () => {
+    const userId = "row-count-test";
+    const key = `ducklake:report-history:${userId}`;
+    const records = [
+      { ...recent, id: "missing", summary: { ...recent.summary, title: "Sem contagem" } },
+      { ...recent, id: "zero", row_count: 0, summary: { ...recent.summary, title: "Resultado vazio" } },
+      { ...recent, id: "populated", row_count: 12, summary: { ...recent.summary, title: "Resultado com dados" } }
+    ];
+    window.localStorage.setItem(key, JSON.stringify(records));
+    try {
+      render(readExecutiveReportHistory(userId));
+      const card = (title: string) => Array.from(container!.querySelectorAll("h3"))
+        .find((heading) => heading.textContent === title)?.parentElement?.textContent;
+      expect(card("Sem contagem")).toContain("Linhas não informadas");
+      expect(card("Sem contagem")).not.toContain("0 linhas");
+      expect(card("Resultado vazio")).toContain("0 linhas");
+      expect(card("Resultado com dados")).toContain("12 linhas");
+    } finally {
+      window.localStorage.removeItem(key);
+    }
+  });
+
   it("finds a report by accent-insensitive title, question and query ID", () => {
     render();
     expect(container!.textContent).toContain("2 de 2 relatórios");
