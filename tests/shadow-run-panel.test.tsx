@@ -212,6 +212,52 @@ describe("ShadowRunPanel", () => {
     });
   });
 
+  it.each([
+    {
+      description: "valid",
+      value: "2026-01-01T12:34:00.000Z",
+      expected: new Intl.DateTimeFormat("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short"
+      }).format(new Date("2026-01-01T12:34:00.000Z"))
+    },
+    { description: "invalid", value: "not-a-date", expected: "Data indisponível" },
+    { description: "null", value: null, expected: "-" },
+    { description: "undefined", value: undefined, expected: "-" },
+    { description: "empty", value: "", expected: "-" }
+  ])("renders $description dates in the run list and summary", async ({ value, expected }) => {
+    const run = { ...generateShadow, created_at: value, completed_at: value };
+    vi.stubGlobal(
+      "fetch",
+      mockFetch(async (url) => {
+        if (url.includes("/shadow-runs?")) {
+          return jsonResponse(200, { shadow_runs: [run] });
+        }
+        if (url.includes("shadow-generate")) {
+          return jsonResponse(200, { visualization: { ...generateVisualization, run } });
+        }
+        return jsonResponse(404, { error: "not_found" });
+      })
+    );
+
+    const view = render(<ShadowRunPanel agentRunId={agentRunId} />);
+
+    await vi.waitFor(() => {
+      const button = Array.from(view.querySelectorAll("button")).find((item) =>
+        item.textContent?.includes("Generate Shadow")
+      );
+      expect(button?.querySelector("p")?.textContent).toContain(`${expected} |`);
+
+      for (const label of ["Inicio", "Fim"]) {
+        const heading = Array.from(view.querySelectorAll("p")).find(
+          (item) => item.textContent === label
+        );
+        expect(heading?.nextElementSibling?.textContent).toBe(expected);
+      }
+      expect(view.textContent).toContain("engine_preflight");
+    });
+  });
+
   it("renders multiple runs and loads the selected visualization", async () => {
     const view = render(<ShadowRunPanel agentRunId={agentRunId} />);
 
