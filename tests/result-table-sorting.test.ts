@@ -28,6 +28,17 @@ describe("result table percentage sorting", () => {
     expect(compareResultValues(null, "R$ 2,00", "descending", "valor_rs")).toBeGreaterThan(0);
   });
 
+  it("sorts valid textual ranking positions numerically alongside numeric ranks", () => {
+    expect(compareResultValues("10", "2", "ascending", "ranking_geral")).toBeGreaterThan(0);
+    expect(compareResultValues("10", 2, "descending", "ranking_geral")).toBeLessThan(0);
+    expect(compareResultValues("1,0", 1, "ascending", "ranking_perc")).toBe(0);
+    expect(compareResultValues(null, "1", "descending", "ranking_geral")).toBeGreaterThan(0);
+    expect(compareResultValues("1%", 1, "ascending", "ranking_geral")).toBeGreaterThan(0);
+    expect(compareResultValues("R$ 1", 1, "ascending", "ranking_geral")).toBeGreaterThan(0);
+    expect(compareResultValues("1,5", 1, "ascending", "ranking_geral")).toBeGreaterThan(0);
+    expect(compareResultValues("10", "2", "ascending", "codigo")).toBeLessThan(0);
+  });
+
   it("does not coerce unmarked, contradictory, malformed or ranking strings as currency", () => {
     expect(compareResultValues("10", "2", "ascending", "valor_rs")).toBeLessThan(0);
     expect(compareResultValues("R$ 10", "R$ 2", "ascending", "codigo")).toBeLessThan(0);
