@@ -234,6 +234,29 @@ describe("manual Watson execution", () => {
     expect(result.error).toBe("O JSON contém quantidades de linhas conflitantes. Corrija o retorno antes de carregar.");
   });
 
+  it.each([
+    { rows: [{ valor: 10 }], row_count: 1, rowCount: 33 },
+    { rows: [{ valor: 10 }], row_count: 1, result: { rowCount: "33" } },
+    [{ result: { rows: [{ valor: 10 }], row_count: 33, rowCount: 1 } }],
+    { rows: [{ valor: 10 }], row_count: 2, result: { row_count: 3 } }
+  ])("rejects conflicting valid counts for populated results: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("O JSON contém quantidades de linhas conflitantes. Corrija o retorno antes de carregar.");
+  });
+
+  it("accepts agreeing populated counts and ignores invalid count aliases", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      rows: [{ valor: 10 }], row_count: 3, rowCount: "3",
+      result: { row_count: -1, rowCount: "inválido" }
+    }));
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ valor: 10 }]);
+    expect(result.response?.row_count).toBe(3);
+  });
+
   it("accepts agreeing zero counts and ignores invalid count aliases", () => {
     const payload = {
       columns: ["valor"], rows: [], row_count: 0, rowCount: "0",

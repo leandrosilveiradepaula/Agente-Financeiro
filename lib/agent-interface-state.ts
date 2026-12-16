@@ -151,8 +151,9 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
   }
 
-  // A preferred zero count must not hide a valid positive total in another alias.
-  if (!normalized.data.length && rowCounts.some((count) => count > 0)) {
+  // A preferred count must not hide a different valid total in another alias,
+  // including for populated results where it could conceal a partial result.
+  if (new Set(rowCounts).size > 1) {
     return { ...initialState, error: "O JSON contém quantidades de linhas conflitantes. Corrija o retorno antes de carregar." };
   }
 
