@@ -125,6 +125,17 @@ describe("manual Watson JSON input", () => {
     expect(container.textContent).not.toContain("JSON inválido");
   });
 
+  it("does not load only the first of multiple pasted results", () => {
+    enterJson(JSON.stringify([
+      { rows: [{ marca: "PRIMEIRO" }] },
+      { rows: [{ marca: "SEGUNDO" }] }
+    ]));
+    click("Carregar Resultado");
+    expect(container.textContent).toContain("Informe apenas um resultado Watson por vez.");
+    expect(container.querySelector("table")?.textContent ?? "").not.toContain("PRIMEIRO");
+    expect(container.textContent).not.toContain("Resultado carregado com sucesso.");
+  });
+
   it.each([
     '\uFEFF{"rows":[{"marca":"PARCIAL"}]} trailing',
     '\uFEFF{"rows":[{"marca":"PARCIAL"}',

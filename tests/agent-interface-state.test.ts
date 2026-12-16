@@ -76,6 +76,26 @@ describe("manual Watson execution", () => {
     expect(result.message).toContain("Colunas inferidas");
   });
 
+  it.each([
+    { payload: [{ rows: [{ valor: 10 }] }, { rows: [{ valor: 20 }] }] },
+    { payload: [{ rows: [{ valor: 10 }] }, { success: false, error_message: "Falha" }] },
+    { payload: [{ valor: 10 }, { valor: 20 }] }
+  ])("rejects multi-item arrays rather than silently dropping entries: $payload", ({ payload }) => {
+    expect(resolveManualWatsonExecution(JSON.stringify(payload))).toEqual({
+      response: null,
+      isLoading: false,
+      error: "Informe apenas um resultado Watson por vez.",
+      message: "",
+      source: "manual"
+    });
+  });
+
+  it("continues to accept a single-item wrapper array", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify([{ rows: [{ valor: 10 }] }]));
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ valor: 10 }]);
+  });
+
   it("shows inferred columns when manual input provides only blank column names", () => {
     const result = resolveManualWatsonExecution(JSON.stringify({
       columns: ["", "  "],
