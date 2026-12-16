@@ -53,6 +53,47 @@ describe("exportExecutivePdf", () => {
     mocks.cards.length = 0;
   });
 
+  it.each([
+    { rowCount: 30, truncated: false, warning: "Resultado parcial: 1 de 30 linhas informadas foram carregadas." },
+    { rowCount: 1, truncated: true, warning: "O retorno foi sinalizado como truncado. Total de linhas carregadas: 1." }
+  ])("warns in the PDF when the result is incomplete", ({ rowCount, truncated, warning }) => {
+    exportExecutivePdf({
+      question: "Pergunta", sql: "", columns: ["valor"], data: [{ valor: 42 }],
+      metadata: { row_count: rowCount }, truncated,
+      executiveSummary: { title: "Resumo", paragraphs: [], highlights: [], warnings: ["Outro alerta"] }
+    });
+
+    const rendered = mocks.texts.flatMap((entry) => entry.text);
+    expect(rendered).toContain("Outro alerta");
+    expect(rendered.some((text) => text.includes(warning))).toBe(true);
+  });
+
+  it("does not invent an incomplete-result warning for complete or unknown results", () => {
+    for (const metadata of [{ row_count: 1 }, {}]) {
+      mocks.texts.length = 0;
+      exportExecutivePdf({
+        question: "Pergunta", sql: "", columns: ["valor"], data: [{ valor: 42 }], metadata,
+        executiveSummary: { title: "Resumo", paragraphs: [], highlights: [] }
+      });
+      const rendered = mocks.texts.flatMap((entry) => entry.text).join(" ");
+      expect(rendered).not.toContain("Resultado parcial");
+      expect(rendered).not.toContain("sinalizado como truncado");
+    }
+  });
+
+  it("does not claim that a partial result is complete when the PDF table is limited", () => {
+    exportExecutivePdf({
+      question: "Pergunta", sql: "", columns: ["valor"], data: [{ valor: 1 }, { valor: 2 }],
+      metadata: { row_count: 30 },
+      executiveSummary: { title: "Resumo", paragraphs: [], highlights: [] },
+      settings: { pdfMaxRows: 1, pdfMaxColumns: 8, pdfIncludeSql: false, pdfMaxSqlLines: 20 }
+    });
+    const rendered = mocks.texts.flatMap((entry) => entry.text).join(" ");
+    expect(rendered).toContain("Resultado parcial: 2 de 30");
+    expect(rendered).toContain("Os dados carregados permanecem disponíveis");
+    expect(rendered).not.toContain("O resultado completo permanece disponível");
+  });
+
   it.each(["question", "paragraph"] as const)("paginates a long %s without losing lines", (field) => {
     const lines = Array.from({ length: 100 }, (_, index) => `linha longa ${index}`);
     exportExecutivePdf({
