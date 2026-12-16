@@ -108,6 +108,8 @@ describe("ExecutiveSummary", () => {
     expect(view.textContent).toContain("Ranking utilizado: ranking_geral.");
     expect(view.textContent).toContain("Receita de Vendas não deve entrar nesta leitura");
     expect(view.textContent).toContain("Resumo executivo gerado pelo serviço de orquestração.");
+    expect(view.textContent).toContain("Resumo recebido do backend");
+    expect(view.textContent).not.toContain("Interpretação automática baseada no resultado carregado");
     expect(view.textContent).not.toContain("Regerar resumo");
     expect(onSummaryGenerated).toHaveBeenCalledWith(backendSummary, undefined);
   });
@@ -140,6 +142,8 @@ describe("ExecutiveSummary", () => {
     expect(view.textContent).toContain("Maior variação negativa");
     expect(view.textContent).not.toContain("Maior variação positiva");
     expect(view.textContent).not.toContain("Resumo executivo gerado pelo serviço de orquestração.");
+    expect(view.textContent).not.toContain("Resumo recebido do backend");
+    expect(view.textContent).toContain("Interpretação automática baseada no resultado carregado");
     expect(view.textContent).toContain(
       "Resumo executivo gerado a partir dos resultados normalizados da interface."
     );
@@ -178,11 +182,39 @@ describe("ExecutiveSummary", () => {
     );
 
     expect(view.textContent).toContain("Regerar resumo");
+    expect(view.textContent).toContain("Interpretação automática baseada no resultado carregado");
+    expect(view.textContent).not.toContain("Resumo recebido do backend");
     expect(view.textContent).toContain(
       "Resumo executivo gerado a partir dos resultados normalizados da interface."
     );
     expect(view.textContent).toContain("Maior variação negativa");
     expect(view.textContent).toContain("Maiores estouros de orçamento");
+  });
+
+  it("updates the source label when rows or the backend summary change", () => {
+    const backendSummary: ExecutiveSummaryResult = {
+      title: "Resumo executivo",
+      paragraphs: ["Resumo do backend."],
+      highlights: []
+    };
+    const view = render(<ExecutiveSummary columns={["nome"]} data={[]} backendSummary={backendSummary} />);
+
+    expect(view.textContent).toContain("Resumo recebido do backend");
+
+    rerender(<ExecutiveSummary columns={["nome"]} data={[{ nome: "Linha" }]} backendSummary={backendSummary} />);
+    expect(view.textContent).toContain("Interpretação automática baseada no resultado carregado");
+    expect(view.textContent).not.toContain("Resumo recebido do backend");
+    expect(view.textContent).not.toContain("Resumo do backend.");
+
+    rerender(<ExecutiveSummary columns={["nome"]} data={[]} />);
+    expect(view.textContent).toContain("Análise gerada localmente para o resultado sem linhas");
+    expect(view.textContent).not.toContain("Resumo recebido do backend");
+    expect(view.textContent).not.toContain("Interpretação automática baseada no resultado carregado");
+
+    rerender(<ExecutiveSummary columns={["nome"]} data={[]} backendSummary={backendSummary} />);
+    expect(view.textContent).toContain("Resumo recebido do backend");
+    expect(view.textContent).toContain("Resumo do backend.");
+    expect(view.textContent).not.toContain("Análise gerada localmente para o resultado sem linhas");
   });
 
   it("recalculates summary when a later execution returns a different dataset", () => {
