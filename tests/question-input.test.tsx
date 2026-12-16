@@ -42,6 +42,23 @@ describe("QuestionInput keyboard shortcut", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it.each(["ctrlKey", "metaKey"] as const)("does not submit %s+Enter during IME composition", (modifier) => {
+    const { input, onSubmit } = renderInput();
+    const composing = new KeyboardEvent("keydown", {
+      key: "Enter", [modifier]: true, isComposing: true, bubbles: true, cancelable: true
+    });
+    act(() => { input.dispatchEvent(composing); });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(composing.defaultPrevented).toBe(false);
+
+    const completed = new KeyboardEvent("keydown", {
+      key: "Enter", [modifier]: true, isComposing: false, bubbles: true, cancelable: true
+    });
+    act(() => { input.dispatchEvent(completed); });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(completed.defaultPrevented).toBe(true);
+  });
+
   it("does not submit a second time while generation is in progress", () => {
     const { input, onSubmit } = renderInput({ isLoading: true });
     const event = new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true });
