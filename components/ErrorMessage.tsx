@@ -21,6 +21,7 @@ const knownErrors: Record<string, string> = {
   "Não foi encontrada uma política ativa para o seu perfil.": "Solicite ajuda ao responsável pelo seu perfil.",
   "Não foi possível validar as tabelas da consulta para o seu perfil.": "Revise a pergunta ou solicite ajuda ao responsável pelo seu perfil.",
   "Gere uma SQL antes de executar no Watson.": "Gere e revise a SQL antes de tentar novamente.",
+  "Informe a pergunta original para executar no Watson.": "Informe a pergunta original e tente novamente.",
   "Execução automática ainda não configurada. Use o modo manual para colar o retorno do Watson.": "Use a aba de retorno manual para carregar o resultado.",
   "JSON inválido. Verifique o conteúdo colado.": "Revise o conteúdo colado e tente carregar novamente.",
   "Formato inesperado no retorno do Watson.": "Revise o conteúdo colado e tente carregar novamente.",
