@@ -171,6 +171,34 @@ describe("normalizeWatsonResult", () => {
     expect(result.data).toEqual([]);
   });
 
+  it.each([
+    { success: true, columns: ["valor"], data: { valor: 100 }, row_count: 1 },
+    { rows: "sem dados" },
+    { result: { data: false } },
+    { data: null, result: { rows: 42 } }
+  ])("rejects a malformed row container when no array alias exists: %j", (payload) => {
+    const result = normalizeWatsonResult(payload);
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Formato inesperado no retorno do Watson.");
+    expect(result.error).toBe(result.error_message);
+    expect(result.data).toEqual([]);
+  });
+
+  it("accepts empty arrays and optional null aliases", () => {
+    expect(normalizeWatsonResult({ data: null, result: { rows: [] } }).success).toBe(true);
+    expect(normalizeWatsonResult({ data: null }).success).toBe(true);
+    expect(normalizeWatsonResult({ data: {}, result: { rows: [] } }).success).toBe(true);
+  });
+
+  it("keeps upstream errors when a row container is malformed", () => {
+    const result = normalizeWatsonResult({ success: false, error_message: "Consulta interrompida", rows: {} });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Consulta interrompida");
+    expect(result.data).toEqual([]);
+  });
+
   it("preserves upstream failures even if their rows are malformed", () => {
     const result = normalizeWatsonResult({
       success: false, error_message: "Consulta interrompida", rows: [{ valor: 10 }, null]
