@@ -501,7 +501,12 @@ export default function Home() {
         sql: canViewSqlByPolicy ? sql : "",
         metadata: resultMetadata,
         executiveSummary: summary,
-        includeSql: canViewSqlByPolicy && interfaceSettings.markdownIncludeSql
+        includeSql: canViewSqlByPolicy && interfaceSettings.markdownIncludeSql,
+        completeness: {
+          loadedRows: execution.response.data.length,
+          rowCount: execution.response.row_count,
+          truncated: execution.response.truncated
+        }
       });
 
     if (!reportMarkdown.trim()) {
@@ -1522,6 +1527,7 @@ export default function Home() {
                   data={execution.response.data}
                   metadata={resultMetadata}
                   executiveSummary={executiveSummary}
+                  truncated={execution.response.truncated}
                   backendMarkdown={execution.response.relatorio_executivo_markdown ?? null}
                   settings={interfaceSettings}
                   onPdfExported={markPdfExported}

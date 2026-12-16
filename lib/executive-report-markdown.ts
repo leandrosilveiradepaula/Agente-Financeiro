@@ -1,3 +1,4 @@
+import { resultCompletenessWarning } from "@/lib/result-completeness";
 import type { ExecutiveReportMetadata } from "@/lib/exportExecutivePdf";
 import type { ExecutiveSummaryResult } from "@/lib/types";
 
@@ -7,6 +8,7 @@ export type ExecutiveMarkdownPayload = {
   metadata: ExecutiveReportMetadata;
   executiveSummary: ExecutiveSummaryResult;
   includeSql?: boolean;
+  completeness?: { loadedRows: number; rowCount: number; truncated?: boolean };
 };
 
 export function buildExecutiveReportMarkdown({
@@ -14,8 +16,10 @@ export function buildExecutiveReportMarkdown({
   sql,
   metadata,
   executiveSummary,
-  includeSql = true
+  includeSql = true,
+  completeness
 }: ExecutiveMarkdownPayload) {
+  const completenessWarning = completeness ? resultCompletenessWarning(completeness) : null;
   let sqlSection = "";
   if (includeSql) {
     const sqlText = sql || "-- SQL não informada";
@@ -63,7 +67,7 @@ ${
 }
 
 ${sqlSection}## Observação
-Resultado completo disponível na tabela da interface.
+${completenessWarning ? `${completenessWarning}\n` : ""}Os dados carregados estão disponíveis na tabela da interface.
 `;
 }
 

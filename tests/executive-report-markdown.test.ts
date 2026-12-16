@@ -34,6 +34,37 @@ describe("buildExecutiveReportMarkdown SQL fence", () => {
   });
 });
 
+describe("buildExecutiveReportMarkdown result completeness", () => {
+  it("warns when the reported total exceeds the loaded rows", () => {
+    const report = buildExecutiveReportMarkdown({
+      ...base, sql: "SELECT 1", metadata: { row_count: 33 },
+      completeness: { loadedRows: 1, rowCount: 33 }
+    });
+
+    expect(report).toContain("Linhas: 33");
+    expect(report).toContain("Resultado parcial: 1 de 33 linhas informadas foram carregadas.");
+    expect(report).not.toContain("Resultado completo disponível");
+  });
+
+  it("warns when truncation is signaled without a larger count", () => {
+    const report = buildExecutiveReportMarkdown({
+      ...base, sql: "", completeness: { loadedRows: 1, rowCount: 1, truncated: true }
+    });
+    expect(report).toContain("sinalizado como truncado");
+    expect(report).toContain("Total de linhas carregadas: 1");
+  });
+
+  it("does not claim completeness or invent a warning when data is complete or unknown", () => {
+    for (const completeness of [undefined, { loadedRows: 1, rowCount: 1 }]) {
+      const report = buildExecutiveReportMarkdown({ ...base, sql: "", completeness });
+      expect(report).toContain("Os dados carregados estão disponíveis na tabela da interface.");
+      expect(report).not.toContain("Resultado completo disponível");
+      expect(report).not.toContain("Resultado parcial");
+      expect(report).not.toContain("sinalizado como truncado");
+    }
+  });
+});
+
 describe("executive report Markdown filename", () => {
   const date = new Date(2025, 0, 2, 3, 4);
 
