@@ -46,7 +46,7 @@ const CATEGORY_PATTERNS = [
 const METRIC_PATTERNS = [
   /_rs$/,
   /(^|_)perc(_|$)/,
-  /percentual/,
+  /percent/,
   /^ranking_/,
   /rank/,
   /valor/,
@@ -117,7 +117,7 @@ function text(row: ResultRow | undefined, column?: string, fallback = "não info
 
 function isPercentageColumn(column: string) {
   const normalized = columnKey(column);
-  return column.includes("%") || /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual");
+  return column.includes("%") || /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percent");
 }
 
 function optionalNumberValue(row: ResultRow | undefined, column?: string): number | null {
