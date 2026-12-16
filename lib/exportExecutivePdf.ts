@@ -4,6 +4,7 @@ import type { InterfaceSettings } from "@/lib/interface-settings";
 import { formatBRL, formatNumber, formatPercent, isPercentageDisplayColumn, isRankingDisplayColumn } from "@/lib/number-formatting";
 import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import { prioritizePresentationColumns } from "@/lib/report-column-priority";
+import { resultCompletenessWarning } from "@/lib/result-completeness";
 import { AGENT_VERSION, type ExecutiveSummaryResult, type ResultRow } from "@/lib/types";
 
 export type ExecutiveReportMetadata = {
@@ -23,6 +24,7 @@ export type ExecutiveReportPayload = {
   data: ResultRow[];
   metadata: ExecutiveReportMetadata;
   executiveSummary: ExecutiveSummaryResult;
+  truncated?: boolean;
   settings?: Pick<
     InterfaceSettings,
     "pdfMaxRows" | "pdfMaxColumns" | "pdfIncludeSql" | "pdfMaxSqlLines"
@@ -350,7 +352,7 @@ function drawTable(
       `Tabela limitada às primeiras ${Math.min(maxRows, data.length)} linhas e às ${Math.min(
         maxColumns,
         columns.length
-      )} colunas principais no PDF. O resultado completo permanece disponível na interface e no CSV.`,
+      )} colunas principais no PDF. Os dados carregados permanecem disponíveis na interface e no CSV.`,
       theme.margin,
       y,
       contentWidth(doc),
@@ -424,6 +426,7 @@ export function exportExecutivePdf({
   data,
   metadata,
   executiveSummary,
+  truncated,
   settings
 }: ExecutiveReportPayload) {
   const now = new Date();
@@ -463,9 +466,18 @@ export function exportExecutivePdf({
     });
   }
 
-  if (executiveSummary.warnings?.length) {
+  const completenessWarning = resultCompletenessWarning({
+    loadedRows: data.length,
+    rowCount,
+    truncated
+  });
+  const warnings = [...(executiveSummary.warnings ?? [])];
+  if (completenessWarning && !warnings.includes(completenessWarning)) {
+    warnings.push(completenessWarning);
+  }
+  if (warnings.length) {
     y = drawSectionTitle(doc, "Observações e alertas", y + 2);
-    executiveSummary.warnings.forEach((warning) => {
+    warnings.forEach((warning) => {
       y = drawCard(doc, warning, y, "warning");
     });
   }

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExecutiveReportActions } from "@/components/ExecutiveReportActions";
 import { buildExecutiveReportMarkdown } from "@/lib/executive-report-markdown";
+import * as pdf from "@/lib/exportExecutivePdf";
 import type { ExecutiveSummaryResult } from "@/lib/types";
 
 let root: Root | null = null;
@@ -229,6 +230,17 @@ describe("ExecutiveReportActions", () => {
     clickButton("Baixar Markdown");
     const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
     expect(await blob.text()).toBe(copied);
+  });
+
+  it("propagates explicit truncation to PDF export even when the count matches", () => {
+    const exportPdf = vi.spyOn(pdf, "exportExecutivePdf").mockImplementation(() => undefined);
+    renderActions(null, 30, undefined, true);
+    clickButton("Exportar PDF");
+    expect(exportPdf).toHaveBeenCalledWith(expect.objectContaining({
+      truncated: true,
+      metadata: expect.objectContaining({ row_count: 30 }),
+      data: expect.arrayContaining([{ conta_contabil: "5.03.01.01.01", variancia_rs: -851264.6 }])
+    }));
   });
 
   it("propagates explicit truncation to fallback markdown even when the count matches", async () => {

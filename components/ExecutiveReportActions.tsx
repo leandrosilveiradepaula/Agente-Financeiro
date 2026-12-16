@@ -97,7 +97,7 @@ export function ExecutiveReportActions({
   function exportPdf() {
     try {
       setActionError("");
-      exportExecutivePdf({ question, sql, columns, data, metadata, executiveSummary, settings });
+      exportExecutivePdf({ question, sql, columns, data, metadata, executiveSummary, truncated, settings });
       onPdfExported?.();
     } catch {
       setActionError("Não foi possível gerar o PDF. Verifique os dados carregados e tente novamente.");
