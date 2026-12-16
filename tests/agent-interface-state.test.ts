@@ -86,7 +86,9 @@ describe("manual Watson execution", () => {
       { success: true, result: { success: false, rows: [{ marca: "A" }], message: "Tempo limite excedido" } },
       "Tempo limite excedido"
     ],
-    [{ success: false, error_message: "Consulta interrompida" }, "Consulta interrompida"]
+    [{ success: false, error_message: "Consulta interrompida" }, "Consulta interrompida"],
+    [{ error: "Consulta interrompida" }, "Consulta interrompida"],
+    [{ message: "Recebido", result: { error_message: "Consulta interrompida" } }, "Consulta interrompida"]
   ])("shows the failure reported by %j", (payload, error) => {
     expect(resolveManualWatsonExecution(JSON.stringify(payload))).toEqual({
       response: null,

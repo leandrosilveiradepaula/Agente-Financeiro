@@ -79,6 +79,10 @@ function readColumns(value: unknown): string[] {
     : [];
 }
 
+function readExplicitError(record: UnknownRecord): string {
+  return asString(record.error_message).trim() || asString(record.errorMessage).trim() || asString(record.error).trim();
+}
+
 function readErrorMessage(record: UnknownRecord): string {
   return (
     asString(record.error_message).trim() ||
@@ -164,7 +168,13 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   // valid outer row array still takes precedence over an unused result field.
   const invalidPayload = !isRecord(payload) ||
     (!rowSource && record.result != null && !isRecord(record.result));
-  const upstreamSuccess = (record.success == null || record.success === true) &&
+  // An error-only response is not an empty successful query. Some upstream
+  // failures omit `success`; keep accepting diagnostics alongside actual rows
+  // or an explicit success flag, and do not treat generic messages as errors.
+  const implicitErrorMessage = readExplicitError(record) || readExplicitError(result);
+  const implicitError = !rowSource && record.success == null && result.success == null &&
+    Boolean(implicitErrorMessage);
+  const upstreamSuccess = !implicitError && (record.success == null || record.success === true) &&
     (result.success == null || result.success === true);
   const outerColumns = readColumns(record.columns);
   const columnsFromPayload = outerColumns.length ? outerColumns : readColumns(result.columns);
@@ -178,8 +188,9 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     data.length;
   const outerErrorMessage = readErrorMessage(record);
   const nestedErrorMessage = readErrorMessage(result);
-  const upstreamErrorMessage =
-    result.success === false && record.success !== false
+  const upstreamErrorMessage = implicitError
+    ? implicitErrorMessage
+    : result.success === false && record.success !== false
       ? nestedErrorMessage || outerErrorMessage
       : outerErrorMessage || nestedErrorMessage;
   const errorMessage = upstreamSuccess && (invalidRows || invalidPayload)

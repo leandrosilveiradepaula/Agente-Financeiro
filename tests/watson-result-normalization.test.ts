@@ -42,6 +42,28 @@ describe("normalizeWatsonResult", () => {
     }
   );
 
+  it.each([
+    { error: "Consulta falhou" },
+    { error_message: "Consulta falhou" },
+    { result: { errorMessage: "Consulta falhou" } },
+    { message: "Solicitação recebida", result: { error: "Consulta falhou" } }
+  ])("treats an error-only response without a success flag as a failure: %j", (payload) => {
+    const result = normalizeWatsonResult(payload);
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Consulta falhou");
+    expect(result.error).toBe("Consulta falhou");
+    expect(result.data).toEqual([]);
+    expect(result.raw).toBe(payload);
+  });
+
+  it("does not infer failure from a message, valid rows, or explicit success", () => {
+    expect(normalizeWatsonResult({ message: "Concluído" }).success).toBe(true);
+    expect(normalizeWatsonResult({ data: [], error: "Aviso" }).success).toBe(true);
+    expect(normalizeWatsonResult({ success: true, error: "Aviso" }).success).toBe(true);
+    expect(normalizeWatsonResult({ result: { success: true, error: "Aviso" } }).success).toBe(true);
+  });
+
   it("preserves valid outer rows and explicit upstream errors with an unused malformed result", () => {
     const rows = [{ valor: 10 }];
     expect(normalizeWatsonResult({ data: rows, result: "unused" })).toMatchObject({ success: true, data: rows });
