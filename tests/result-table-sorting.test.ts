@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { compareResultValues } from "@/lib/result-table-sorting";
 
+describe("missing result values", () => {
+  it.each(["ascending", "descending"] as const)("keeps empty cells last in %s order", (direction) => {
+    for (const column of ["nome", "valor_rs", "margem_perc", "ranking"]) {
+      for (const missing of ["", null, undefined]) {
+        expect(compareResultValues(missing, "A", direction, column)).toBeGreaterThan(0);
+        expect(compareResultValues("A", missing, direction, column)).toBeLessThan(0);
+        expect(compareResultValues(missing, "", direction, column)).toBe(0);
+      }
+      expect(compareResultValues("", 0, direction, column)).toBeGreaterThan(0);
+    }
+    // Whitespace is displayed as text, not as the empty-cell placeholder.
+    expect(compareResultValues(" ", "", direction, "nome")).toBeLessThan(0);
+  });
+});
+
 describe("result table percentage sorting", () => {
   it("compares numeric percurso values without scaling them as percentages", () => {
     expect(compareResultValues(0.5, 2, "ascending", "margem_percurso")).toBeLessThan(0);

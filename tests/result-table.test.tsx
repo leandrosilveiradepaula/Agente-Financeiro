@@ -336,6 +336,24 @@ describe("interactive result analysis", () => {
     expect(buttonNamed(view, "Exportar CSV").disabled).toBe(false);
   });
 
+  it("keeps empty displayed cells together at the end when sorting and exporting", async () => {
+    const view = render(<ResultTable columns={["nome", "valor_rs"]} data={[
+      { nome: "vazio", valor_rs: "" },
+      { nome: "dez", valor_rs: 10 },
+      { nome: "nulo", valor_rs: null },
+      { nome: "zero", valor_rs: 0 },
+      { nome: "ausente" }
+    ]} />);
+    const sort = buttonNamed(view, "Ordenar por valor_rs");
+    click(sort);
+    expect(rowNames(view)).toEqual(["zero", "dez", "vazio", "nulo", "ausente"]);
+    click(sort);
+    expect(rowNames(view)).toEqual(["dez", "zero", "vazio", "nulo", "ausente"]);
+    click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    expect(await blob.text()).toBe("nome;valor_rs\ndez;10\nzero;0\nvazio;\nnulo;\nausente;");
+  });
+
   it("displays and sorts percurso values as numbers rather than percentages", () => {
     const view = render(<ResultTable columns={["nome", "margem_percurso"]} data={[
       { nome: "Fração", margem_percurso: 0.5 },
