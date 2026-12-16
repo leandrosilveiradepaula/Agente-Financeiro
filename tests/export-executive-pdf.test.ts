@@ -212,6 +212,23 @@ describe("exportExecutivePdf", () => {
     ]);
   });
 
+  it("preserves unmarked percentage strings instead of interpreting them as ratios", () => {
+    const column = "variancia_perc";
+    const values = ["0,5", "0.5", "1", "-0,25", 0.5, "0,50%"];
+    exportExecutivePdf({
+      question: "Pergunta",
+      sql: "",
+      columns: [column],
+      data: values.map((value) => ({ [column]: value })),
+      metadata: {},
+      executiveSummary: { title: "Resumo executivo", paragraphs: [], highlights: [] }
+    });
+
+    const body = mocks.autoTable.mock.calls[1][1].body;
+    expect(body).toEqual([["0,5"], ["0.5"], ["1"], ["-0,25"], ["50,00%"], ["0,50%"]]);
+    expect(body).toEqual(values.map((value) => [formatCellValue(column, value)]));
+  });
+
   it("preserves explicit currency amounts in percentage columns", () => {
     exportExecutivePdf({
       question: "Pergunta",
