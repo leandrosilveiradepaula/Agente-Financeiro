@@ -39,6 +39,24 @@ afterEach(() => {
 });
 
 describe("ResultTable", () => {
+  it("formats and sorts padded currency column names while preserving the original CSV fields", async () => {
+    const column = " variancia_perc_RS ";
+    const rows = [{ [column]: 0.5 }, { [column]: "R$ 2,00" }, { [column]: "R$ 10,00" }];
+    const view = render(<ResultTable columns={[column]} data={rows} />);
+    expect(view.querySelector("tbody tr td")?.textContent).toContain("R$");
+    expect(view.querySelector("tbody tr td")?.textContent).not.toContain("%");
+
+    const sortButton = view.querySelector<HTMLButtonElement>("th button")!;
+    act(() => sortButton.click());
+    expect(Array.from(view.querySelectorAll("tbody tr"), (row) => row.textContent)).toEqual([
+      expect.stringContaining("0,50"), "R$ 2,00", "R$ 10,00"
+    ]);
+    const exportButton = Array.from(view.querySelectorAll("button")).find((item) => item.textContent?.trim() === "Exportar CSV")!;
+    act(() => exportButton.click());
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    expect(await blob.text()).toBe(`${column}\n0.5\n"R$ 2,00"\n"R$ 10,00"`);
+  });
+
   it.each([
     [0, "Total retornado: 0 linhas"],
     [1, "Total retornado: 1 linha"],

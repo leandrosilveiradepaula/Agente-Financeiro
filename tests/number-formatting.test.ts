@@ -66,3 +66,14 @@ describe("ranking display", () => {
     expect(isPercentageDisplayColumn("resultado_perc_rol")).toBe(true);
   });
 });
+
+describe("column names with surrounding whitespace", () => {
+  it("recognizes currency before percentage markers without changing the field name", () => {
+    for (const column of [" valor_rs ", "\tvariancia_perc_RS\n"]) {
+      expect(isNumericDisplayColumn(column)).toBe(true);
+      expect(isPercentageDisplayColumn(column)).toBe(false);
+      expect(formatCellValue(column, 0.5)).toBe(formatCellValue(column.trim(), 0.5));
+      expect(formatCellValue(column, 0.5)).toMatch(/R\$/);
+    }
+  });
+});
