@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { compareResultValues } from "@/lib/result-table-sorting";
 
 describe("result table percentage sorting", () => {
+  it("compares numeric percurso values without scaling them as percentages", () => {
+    expect(compareResultValues(0.5, 2, "ascending", "margem_percurso")).toBeLessThan(0);
+    expect(compareResultValues(0.5, 2, "descending", "margem_percurso")).toBeGreaterThan(0);
+    expect(compareResultValues(0.5, 2, "ascending", "margem_perc")).toBeGreaterThan(0);
+  });
+
   it("compares explicit percentages numerically and preserves equivalent ties", () => {
     expect(compareResultValues("10%", "2%", "ascending", "margem%")).toBeGreaterThan(0);
     expect(compareResultValues("0,50%", 0.005, "ascending", "margem%")).toBe(0);

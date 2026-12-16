@@ -44,8 +44,11 @@ export function isPercentageDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
   // Rankings are positions even when named after a percentage or currency metric.
   // Currency formatting takes precedence over percentages for other columns.
+  // Match the abbreviation as a token, not inside unrelated words such as
+  // "percurso". Keep full percentage names and the explicit symbol.
   return !isRankingDisplayColumn(column) && !normalizedColumn.endsWith("_rs") &&
-    (normalizedColumn.includes("perc") || normalizedColumn.includes("%"));
+    (/(^|[^a-z0-9])perc(?=$|[^a-z0-9])/.test(normalizedColumn) ||
+      normalizedColumn.includes("percent") || normalizedColumn.includes("%"));
 }
 
 export function formatCellValue(column: string, value: unknown): string {
@@ -83,8 +86,7 @@ export function isNumericDisplayColumn(column: string): boolean {
   const normalizedColumn = column.toLowerCase();
   return (
     normalizedColumn.endsWith("_rs") ||
-    normalizedColumn.includes("perc") ||
-    normalizedColumn.includes("%") ||
+    isPercentageDisplayColumn(column) ||
     isRankingDisplayColumn(column)
   );
 }

@@ -45,6 +45,21 @@ describe("ranking display", () => {
     expect(formatCellValue("composicao_perc", 0.5)).toBe("50,00%");
   });
 
+  it("does not treat an unrelated word containing perc as a percentage", () => {
+    expect(isPercentageDisplayColumn("margem_percurso")).toBe(false);
+    expect(isNumericDisplayColumn("margem_percurso")).toBe(false);
+    expect(formatCellValue("margem_percurso", 0.5)).toBe("0,5");
+  });
+
+  it.each(["perc", "variacao_perc", "resultado_perc_rol", "taxa-percentual", "margem%", "percentage"])(
+    "recognizes percentage column %s",
+    (column) => {
+      expect(isPercentageDisplayColumn(column)).toBe(true);
+      expect(isNumericDisplayColumn(column)).toBe(true);
+      expect(formatCellValue(column, 0.5)).toBe("50,00%");
+    }
+  );
+
   it("still formats non-ranking percentage and currency columns normally", () => {
     expect(formatCellValue("resultado_perc_rol", 0.5)).toBe("50,00%");
     expect(formatCellValue("valor_rs", 2)).toMatch(/2,00/);

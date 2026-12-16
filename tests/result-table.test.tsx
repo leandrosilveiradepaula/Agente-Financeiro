@@ -318,6 +318,18 @@ describe("interactive result analysis", () => {
     expect(buttonNamed(view, "Exportar CSV").disabled).toBe(false);
   });
 
+  it("displays and sorts percurso values as numbers rather than percentages", () => {
+    const view = render(<ResultTable columns={["nome", "margem_percurso"]} data={[
+      { nome: "Fração", margem_percurso: 0.5 },
+      { nome: "Inteiro", margem_percurso: 2 }
+    ]} />);
+
+    expect(view.querySelector("tbody tr")?.textContent).toContain("0,5");
+    expect(view.querySelector("tbody tr")?.textContent).not.toContain("50,00%");
+    click(buttonNamed(view, "Ordenar por margem_percurso"));
+    expect(rowNames(view)).toEqual(["Fração", "Inteiro"]);
+  });
+
   it.each(["variacao_perc", "margem%"])(
     "sorts %s in displayed percentage units while preserving raw CSV values",
     async (column) => {
