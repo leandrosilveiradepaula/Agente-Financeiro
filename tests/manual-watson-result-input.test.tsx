@@ -100,9 +100,58 @@ describe("manual Watson JSON input", () => {
     click("Carregar Resultado");
     expect(onLoadResult).toHaveBeenCalledTimes(2);
 
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     click("Limpar JSON");
     expectDisabled();
     expect(onLoadResult).toHaveBeenCalledTimes(2);
+  });
+
+  it("confirms before clearing nonempty JSON and calls the clear callback once", () => {
+    const onClearJson = vi.fn();
+    function ControlledInput() {
+      const [value, setValue] = React.useState('{"rows":[]}');
+      return <ManualWatsonResultInput value={value} onValueChange={setValue}
+        onLoadResult={() => {}} onClearJson={() => { onClearJson(); setValue(""); }} />;
+    }
+    act(() => root.render(<ControlledInput />));
+    const confirm = vi.spyOn(window, "confirm").mockImplementation(() => {
+      expect(onClearJson).not.toHaveBeenCalled();
+      expect(container.querySelector("textarea")!.value).toBe('{"rows":[]}');
+      return true;
+    });
+
+    click("Limpar JSON");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(onClearJson).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("textarea")!.value).toBe("");
+  });
+
+  it.each(['{"rows":[]}', '  \n\t'])(
+    "preserves nonempty input when clearing is cancelled: %j", (value) => {
+      const onClearJson = vi.fn();
+      function ControlledInput() {
+        const [input, setInput] = React.useState(value);
+        return <ManualWatsonResultInput value={input} onValueChange={setInput}
+          onLoadResult={() => {}} onClearJson={() => { onClearJson(); setInput(""); }} />;
+      }
+      act(() => root.render(<ControlledInput />));
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+      click("Limpar JSON");
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(onClearJson).not.toHaveBeenCalled();
+      expect(container.querySelector("textarea")!.value).toBe(value);
+    });
+
+  it("clears empty input without a confirmation", () => {
+    const onClearJson = vi.fn();
+    act(() => root.render(<ManualWatsonResultInput value="" onValueChange={() => {}}
+      onLoadResult={() => {}} onClearJson={onClearJson} />));
+    const confirm = vi.spyOn(window, "confirm");
+
+    click("Limpar JSON");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(onClearJson).toHaveBeenCalledTimes(1);
   });
 
   it("loads a leading BOM exactly like the same JSON without it, preserving BOMs in data", () => {

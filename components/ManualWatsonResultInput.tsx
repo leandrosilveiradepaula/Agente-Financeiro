@@ -36,7 +36,10 @@ export function ManualWatsonResultInput({
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
         <button
           type="button"
-          onClick={onClearJson}
+          onClick={() => {
+            if (value.length > 0 && !window.confirm("Deseja apagar o JSON colado?")) return;
+            onClearJson();
+          }}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-ink shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
         >
           <Eraser className="h-4 w-4" aria-hidden="true" />
