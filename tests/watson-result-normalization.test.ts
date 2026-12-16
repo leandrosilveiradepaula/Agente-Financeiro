@@ -24,6 +24,53 @@ describe("normalizeWatsonResult", () => {
     expect(result.raw).toBe(raw);
   });
 
+  it.each([
+    { payload: null }, { payload: "" }, { payload: "erro" }, { payload: 42 }, { payload: false },
+    { payload: [] }, { payload: [null] }, { payload: ["erro"] },
+    { payload: { result: "<html>erro</html>" } }, { payload: { result: [] } }
+  ])(
+    "rejects malformed payloads instead of reporting an empty successful result: $payload",
+    ({ payload }) => {
+      const result = normalizeWatsonResult(payload);
+
+      expect(result.success).toBe(false);
+      expect(result.error_message).toBe("Formato inesperado no retorno do Watson.");
+      expect(result.error).toBe(result.error_message);
+      expect(result.columns).toEqual([]);
+      expect(result.data).toEqual([]);
+      expect(result.raw).toBe(payload);
+    }
+  );
+
+  it.each([
+    { error: "Consulta falhou" },
+    { error_message: "Consulta falhou" },
+    { result: { errorMessage: "Consulta falhou" } },
+    { message: "Solicitação recebida", result: { error: "Consulta falhou" } }
+  ])("treats an error-only response without a success flag as a failure: %j", (payload) => {
+    const result = normalizeWatsonResult(payload);
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Consulta falhou");
+    expect(result.error).toBe("Consulta falhou");
+    expect(result.data).toEqual([]);
+    expect(result.raw).toBe(payload);
+  });
+
+  it("does not infer failure from a message, valid rows, or explicit success", () => {
+    expect(normalizeWatsonResult({ message: "Concluído" }).success).toBe(true);
+    expect(normalizeWatsonResult({ data: [], error: "Aviso" }).success).toBe(true);
+    expect(normalizeWatsonResult({ success: true, error: "Aviso" }).success).toBe(true);
+    expect(normalizeWatsonResult({ result: { success: true, error: "Aviso" } }).success).toBe(true);
+  });
+
+  it("preserves valid outer rows and explicit upstream errors with an unused malformed result", () => {
+    const rows = [{ valor: 10 }];
+    expect(normalizeWatsonResult({ data: rows, result: "unused" })).toMatchObject({ success: true, data: rows });
+    expect(normalizeWatsonResult({ success: false, error_message: "Falha", result: "erro" }))
+      .toMatchObject({ success: false, error_message: "Falha", data: [] });
+  });
+
   it("continues to accept a single wrapped result", () => {
     const payload = { success: true, columns: ["valor"], data: [{ valor: 10 }], row_count: 1 };
     const result = normalizeWatsonResult([payload]);
@@ -120,6 +167,25 @@ describe("normalizeWatsonResult", () => {
     [{ truncated: "unknown" }, true]
   ])("interprets serialized truncation flags without hiding nested truncation: %j", (payload, expected) => {
     expect(normalizeWatsonResult(payload).truncated).toBe(expected);
+  });
+
+  it.each([
+    [false, 1, true],
+    ["false", "unknown", true],
+    [false, {}, true],
+    [0, "false", false],
+    ["false", 0, false],
+    [null, "false", false],
+    ["unknown", false, true]
+  ])("combines conservative truncation flags from both envelopes (%j, %j)", (outer, nested, expected) => {
+    const result = normalizeWatsonResult({
+      truncated: outer,
+      result: { truncated: nested, rows: [{ valor: 42 }], row_count: 1 }
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual([{ valor: 42 }]);
+    expect(result.truncated).toBe(expected);
   });
 
   it("preserves valid primary numeric metadata, including zero", () => {

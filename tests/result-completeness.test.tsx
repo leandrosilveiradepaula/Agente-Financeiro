@@ -63,6 +63,19 @@ describe("result completeness warning", () => {
     }
   });
 
+  it("warns when a wrapper's false flag would hide a conservatively truncated nested result", () => {
+    for (const truncated of [1, "unknown"]) {
+      const result = resolveManualWatsonExecution(JSON.stringify({
+        truncated: false,
+        result: { columns: ["valor"], rows: [{ valor: 100 }], row_count: 1, truncated }
+      })).response;
+
+      expect(result?.truncated).toBe(true);
+      expect(renderToStaticMarkup(<ResultCompletenessWarning result={result ?? null} />))
+        .toContain("sinalizado como truncado");
+    }
+  });
+
   it("does not warn for complete, empty, absent, or failed results", () => {
     for (const result of [complete, { ...complete, data: [], row_count: 0 }, null, { ...complete, success: false, truncated: true }]) {
       expect(renderToStaticMarkup(<ResultCompletenessWarning result={result} />)).toBe("");

@@ -43,10 +43,6 @@ function truncationFlag(value: unknown): boolean {
   return Boolean(value);
 }
 
-function explicitlyTruncated(value: unknown): boolean {
-  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
-}
-
 function isResultRow(value: unknown): value is ResultRow {
   if (!isRecord(value)) {
     return false;
@@ -81,6 +77,10 @@ function readColumns(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((column): column is string => typeof column === "string" && column.trim().length > 0)
     : [];
+}
+
+function readExplicitError(record: UnknownRecord): string {
+  return asString(record.error_message).trim() || asString(record.errorMessage).trim() || asString(record.error).trim();
 }
 
 function readErrorMessage(record: UnknownRecord): string {
@@ -163,7 +163,18 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const invalidRows = rowSource
     ? data.length !== rowSource.length
     : rowSources.some((value) => value != null);
-  const upstreamSuccess = (record.success == null || record.success === true) &&
+  // Non-JSON HTTP bodies are wrapped as { result: text } by the caller.
+  // Neither they nor non-object payloads are valid empty query results. A
+  // valid outer row array still takes precedence over an unused result field.
+  const invalidPayload = !isRecord(payload) ||
+    (!rowSource && record.result != null && !isRecord(record.result));
+  // An error-only response is not an empty successful query. Some upstream
+  // failures omit `success`; keep accepting diagnostics alongside actual rows
+  // or an explicit success flag, and do not treat generic messages as errors.
+  const implicitErrorMessage = readExplicitError(record) || readExplicitError(result);
+  const implicitError = !rowSource && record.success == null && result.success == null &&
+    Boolean(implicitErrorMessage);
+  const upstreamSuccess = !implicitError && (record.success == null || record.success === true) &&
     (result.success == null || result.success === true);
   const outerColumns = readColumns(record.columns);
   const columnsFromPayload = outerColumns.length ? outerColumns : readColumns(result.columns);
@@ -177,11 +188,12 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     data.length;
   const outerErrorMessage = readErrorMessage(record);
   const nestedErrorMessage = readErrorMessage(result);
-  const upstreamErrorMessage =
-    result.success === false && record.success !== false
+  const upstreamErrorMessage = implicitError
+    ? implicitErrorMessage
+    : result.success === false && record.success !== false
       ? nestedErrorMessage || outerErrorMessage
       : outerErrorMessage || nestedErrorMessage;
-  const errorMessage = upstreamSuccess && invalidRows
+  const errorMessage = upstreamSuccess && (invalidRows || invalidPayload)
     ? "Formato inesperado no retorno do Watson."
     : upstreamErrorMessage;
   const relatorioExecutivo =
@@ -195,7 +207,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(result.relatorio_executivo_markdown).trim();
 
   return {
-    success: upstreamSuccess && !invalidRows,
+    success: upstreamSuccess && !invalidRows && !invalidPayload,
     query_id:
       asString(record.query_id).trim() ||
       asString(record.queryId).trim() ||
@@ -210,10 +222,11 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     columns,
     // Failed upstream responses retain their diagnostics and data as before;
     // locally rejected results must not feed the table or executive summary.
-    data: upstreamSuccess && invalidRows ? [] : data,
+    data: upstreamSuccess && (invalidRows || invalidPayload) ? [] : data,
     raw,
-    // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
-    truncated: explicitlyTruncated(result.truncated) || truncationFlag(record.truncated ?? result.truncated),
+    // Interpret each envelope independently: a wrapper's false flag must not
+    // hide a nested flag that is conservatively treated as truncation.
+    truncated: truncationFlag(record.truncated) || truncationFlag(result.truncated),
     error_message: errorMessage,
     relatorio_executivo: relatorioExecutivo,
     executive_summary: executiveSummary,
