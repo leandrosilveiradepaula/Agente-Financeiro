@@ -147,6 +147,25 @@ describe("normalizeWatsonResult", () => {
     expect(normalizeWatsonResult(payload).truncated).toBe(expected);
   });
 
+  it.each([
+    [false, 1, true],
+    ["false", "unknown", true],
+    [false, {}, true],
+    [0, "false", false],
+    ["false", 0, false],
+    [null, "false", false],
+    ["unknown", false, true]
+  ])("combines conservative truncation flags from both envelopes (%j, %j)", (outer, nested, expected) => {
+    const result = normalizeWatsonResult({
+      truncated: outer,
+      result: { truncated: nested, rows: [{ valor: 42 }], row_count: 1 }
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual([{ valor: 42 }]);
+    expect(result.truncated).toBe(expected);
+  });
+
   it("preserves valid primary numeric metadata, including zero", () => {
     const result = normalizeWatsonResult({
       ...metadataWithValidAliases,
