@@ -182,16 +182,27 @@ export function ResultTable({ columns, data }: ResultTableProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <label className="relative block md:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={filter}
-            onChange={(event) => { setFilter(event.target.value); setPage(0); }}
-            placeholder="Filtrar resultados"
-            aria-label="Filtrar resultados"
-            className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm text-ink placeholder:text-slate-400"
-          />
-        </label>
+        <div className="flex items-center gap-2">
+          <label className="relative block min-w-0 flex-1 md:w-80 md:flex-none">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={filter}
+              onChange={(event) => { setFilter(event.target.value); setPage(0); }}
+              placeholder="Filtrar resultados"
+              aria-label="Filtrar resultados"
+              className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm text-ink placeholder:text-slate-400"
+            />
+          </label>
+          {filter ? (
+            <button
+              type="button"
+              onClick={() => { setFilter(""); setPage(0); }}
+              className="h-10 shrink-0 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-ink hover:border-blue-300 hover:bg-blue-50"
+            >
+              Limpar filtro
+            </button>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <span className="text-sm font-medium text-steel" aria-live="polite">
             Total retornado: {data.length} {data.length === 1 ? "linha" : "linhas"}
