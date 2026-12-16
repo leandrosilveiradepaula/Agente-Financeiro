@@ -105,12 +105,30 @@ export function QueryHistoryPanel({
   const [confirmingClear, setConfirmingClear] = useState(false);
   const searchId = useId();
   const periodId = useId();
+  const exportDescriptionId = useId();
   const visibleItems = filterQueryHistory(items, query, period);
   const filtered = query.trim() !== "" || period !== "all";
 
   useEffect(() => {
     if (items.length === 0) setConfirmingClear(false);
   }, [items.length]);
+
+  function exportHistory() {
+    if (items.length === 0) return;
+    const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    let link: HTMLAnchorElement | undefined;
+    try {
+      link = document.createElement("a");
+      link.href = url;
+      link.download = "historico-consultas.json";
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link?.remove();
+      URL.revokeObjectURL(url);
+    }
+  }
 
   return (
     <section className="rounded-md border border-slate-200 bg-white p-4 shadow-soft">
@@ -134,6 +152,18 @@ export function QueryHistoryPanel({
             </button>
           ) : null}
         </div>
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={exportHistory} disabled={items.length === 0}
+          aria-describedby={exportDescriptionId}
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-ink transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
+          <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+          Baixar histórico em JSON
+        </button>
+        <p id={exportDescriptionId} className="text-xs text-steel">
+          O arquivo contém todas as consultas carregadas, inclusive as ocultas pelos filtros, e pode conter perguntas e SQL.
+        </p>
       </div>
 
       {items.length > 0 && confirmingClear ? (
