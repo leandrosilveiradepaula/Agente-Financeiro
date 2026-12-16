@@ -167,6 +167,29 @@ describe("benchmark utilities", () => {
     expect(input.executeResponse.data[0].valor).toBe(-123.45);
   });
 
+  it("flags a reported total smaller than the returned rows without rejecting partial results", () => {
+    const input = validInput();
+    const data = [{ valor: -123.45 }, { valor: 50 }];
+    const original = JSON.stringify(data);
+    for (const truncated of [false, true]) {
+      const executeResponse = { ...input.executeResponse, data, truncated };
+      const contradictory = validateBenchmarkResponse({
+        ...input, executeResponse: { ...executeResponse, row_count: 1 }
+      });
+      expect(contradictory.status).toBe("atencao");
+      expect(contradictory.validationMessages).toContain("row_count é menor que a quantidade de linhas retornadas.");
+      expect(contradictory.rowCount).toBe(1);
+
+      for (const count of [2, 30]) {
+        const valid = validateBenchmarkResponse({
+          ...input, executeResponse: { ...executeResponse, row_count: count }
+        });
+        expect(valid.status).toBe("aprovado");
+      }
+    }
+    expect(JSON.stringify(data)).toBe(original);
+  });
+
   it("flags invalid timings and omits them from the result", () => {
     for (const invalid of [NaN, Infinity, -Infinity, -1, "10"] as unknown[]) {
       const input = validInput();

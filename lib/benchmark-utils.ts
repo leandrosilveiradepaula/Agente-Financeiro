@@ -102,8 +102,15 @@ export function validateBenchmarkResponse({
   const rowCount = executeResponse?.row_count;
   if (typeof rowCount !== "number" || !Number.isSafeInteger(rowCount) || rowCount < 0) {
     validationMessages.push("row_count inválido.");
-  } else if (rowCount === 0) {
-    validationMessages.push("row_count não é maior que zero.");
+  } else {
+    if (rowCount === 0) {
+      validationMessages.push("row_count não é maior que zero.");
+    }
+    // A total may exceed the loaded rows for a partial result, but it cannot
+    // be smaller than the number of rows actually returned.
+    if (Array.isArray(executeResponse?.data) && rowCount < executeResponse.data.length) {
+      validationMessages.push("row_count é menor que a quantidade de linhas retornadas.");
+    }
   }
 
   if (!summary) {
