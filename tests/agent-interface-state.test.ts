@@ -175,6 +175,28 @@ describe("manual Watson execution", () => {
     expect(populated.response?.data).toEqual([{ valor: 100 }]);
   });
 
+  it.each([
+    { payload: { columns: ["valor"], data: [{ valor: 100 }], rows: [{ valor: 200 }] } },
+    { payload: { columns: ["valor"], rows: [{ valor: 100 }], result: { data: [{ valor: 100 }, { valor: 200 }] } } },
+    { payload: { result: { columns: ["valor"], data: [{ valor: 100 }, { valor: 200 }], rows: [{ valor: 200 }, { valor: 100 }] } } },
+    { payload: [{ columns: ["valor"], data: [{ valor: 100 }], result: { rows: [{ valor: null }] } }] }
+  ])("rejects conflicting populated row aliases rather than discarding data: %j", ({ payload }) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar.");
+  });
+
+  it("accepts equivalent populated aliases even when object key order differs", () => {
+    const result = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["nome", "valor"],
+      data: [{ nome: "A", valor: 100 }, { nome: "B", valor: null }],
+      rows: [{ valor: 100, nome: "A" }, { valor: null, nome: "B" }],
+      result: { data: [{ nome: "A", valor: 100 }, { nome: "B", valor: null }] }
+    }));
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ nome: "A", valor: 100 }, { nome: "B", valor: null }]);
+  });
+
   it("accepts a complete empty result with serialized false but rejects nested serialized true", () => {
     const payload = { columns: ["marca"], rows: [], row_count: 0, truncated: "false" };
     expect(resolveManualWatsonExecution(JSON.stringify(payload)).response?.truncated).toBe(false);
