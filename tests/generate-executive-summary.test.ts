@@ -7,6 +7,35 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("uses populated dimension labels when preferred labels contain only whitespace", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["grupo_dre", "setor", "realizado_rs", "orcado_rs", "variancia_rs"],
+      data: [
+        { grupo_dre: " \t", setor: "Logística", realizado_rs: 70, orcado_rs: 100, variancia_rs: -30 },
+        { grupo_dre: "\u00a0", setor: "  ", realizado_rs: 110, orcado_rs: 100, variancia_rs: 10 }
+      ]
+    });
+
+    expect(summary.paragraphs[0]).toContain("em Logística,");
+    expect(summary.highlights.join(" ")).toContain("linha não identificada");
+  });
+
+  it("falls back from blank ranking labels without losing zero or false labels", () => {
+    const summary = generateExecutiveSummary({
+      columns: ["marca", "entidade", "ranking_geral"],
+      data: [
+        { marca: " ", entidade: "Alfa", ranking_geral: 1 },
+        { marca: 0, entidade: "Beta", ranking_geral: 1 },
+        { marca: false, entidade: "Gama", ranking_geral: 1 },
+        { marca: "\t", entidade: " ", ranking_geral: 1 }
+      ]
+    });
+
+    expect(summary.highlights).toEqual([
+      "ranking_geral: liderança na posição 1 para Alfa, 0, false, linha 4."
+    ]);
+  });
+
   it("does not substitute a different case-sensitive column for missing or null variance values", () => {
     const columns = ["centro_custo", "variancia_rs", "VARIANCIA_RS"];
     const data = [
@@ -691,6 +720,38 @@ describe("generateExecutiveSummary", () => {
 
     expect(summary.paragraphs).toEqual(["Não há variações numéricas disponíveis para comparar o orçamento."]);
     expect(summary.highlights).toEqual([]);
+  });
+
+  it("reports tied budget extremes without attributing one row's percentage to all leaders", () => {
+    const data = [
+      { grupo_dre: "A", realizado_rs: 0, orcado_rs: 100, variancia_rs: -100, variancia_perc: -100 },
+      { grupo_dre: "B", realizado_rs: 100, orcado_rs: 200, variancia_rs: -100, variancia_perc: -50 },
+      { grupo_dre: "C", realizado_rs: 60, orcado_rs: 10, variancia_rs: 50 },
+      { grupo_dre: "D", realizado_rs: 70, orcado_rs: 20, variancia_rs: 50 }
+    ];
+    const original = JSON.stringify(data);
+    const summary = generateExecutiveSummary({ columns: varianceColumns, data });
+    const paragraph = normalizeText(summary.paragraphs[0]);
+    const highlights = summary.highlights.map(normalizeText);
+
+    expect(paragraph).toContain("A, B (empate), com variação de -R$ 100,00");
+    expect(paragraph).not.toContain("equivalente a");
+    expect(highlights).toContain("Maior variação negativa: A, B (empate), com -R$ 100,00.");
+    expect(highlights).toContain("Maior variação positiva: C, D (empate), com R$ 50,00.");
+    expect(JSON.stringify(data)).toBe(original);
+  });
+
+  it("reports tied positive budget leaders and preserves a single leader's percentage", () => {
+    const first = { grupo_dre: "A", realizado_rs: 200, orcado_rs: 100, variancia_rs: 100, variancia_perc: 100 };
+    const second = { grupo_dre: "B", realizado_rs: 300, orcado_rs: 200, variancia_rs: 100, variancia_perc: 50 };
+    const tied = generateExecutiveSummary({ columns: varianceColumns, data: [first, second] });
+    expect(normalizeText(tied.paragraphs[0])).toContain("A, B (empate), com variação de R$ 100,00");
+    expect(tied.paragraphs[0]).not.toContain("equivalente a");
+    expect(tied.highlights.map(normalizeText)).toContain("Maior variação positiva: A, B (empate), com R$ 100,00.");
+
+    const single = generateExecutiveSummary({ columns: varianceColumns, data: [first] });
+    expect(single.paragraphs[0]).toContain("equivalente a 100,00%");
+    expect(single.highlights.map(normalizeText)).toContain("Maior variação positiva: A, com R$ 100,00.");
   });
 
   it("does not create a positive highlight when all variances are negative", () => {

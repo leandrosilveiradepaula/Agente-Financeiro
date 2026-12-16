@@ -112,7 +112,11 @@ function value(row: ResultRow | undefined, column?: string): ResultRow[string] {
 
 function text(row: ResultRow | undefined, column?: string, fallback = "não informado") {
   const raw = value(row, column);
-  return raw === null || raw === undefined || raw === "" ? fallback : String(raw);
+  // Padded empty dimensions are missing just like empty strings. Otherwise they
+  // hide useful fallback labels and can leave executive highlights blank.
+  return raw === null || raw === undefined || (typeof raw === "string" && !raw.trim())
+    ? fallback
+    : String(raw);
 }
 
 function isPercentageColumn(column: string) {
@@ -186,7 +190,9 @@ function isMetricColumn(column: string, data: ResultRow[]) {
     return false;
   }
 
-  return METRIC_PATTERNS.some((pattern) => pattern.test(normalized)) &&
+  // columnKey strips the percent symbol, so names such as "taxa%" do not
+  // match the normalized metric patterns even though they are percentages.
+  return (isPercentageColumn(column) || METRIC_PATTERNS.some((pattern) => pattern.test(normalized))) &&
     validNumericRows(data, column).length > 0;
 }
 
@@ -265,14 +271,15 @@ function varianceHighlights(data: ResultRow[], columns: string[], varianceColumn
   const { negativeRows, positiveRows } = splitVarianceRows(data, varianceColumn);
   const main = mainVarianceRow(data, varianceColumn);
   const mainVariance = numberValue(main, varianceColumn);
-  const negative = negativeRows[0];
-  const positive = positiveRows[0];
-  const negativeHighlight = negative
-    ? `Maior variação negativa: ${rowLabel(negative, columns)}, com ${formatBRL(numberValue(negative, varianceColumn))}.`
-    : null;
-  const positiveHighlight = positive
-    ? `Maior variação positiva: ${rowLabel(positive, columns)}, com ${formatBRL(numberValue(positive, varianceColumn))}.`
-    : null;
+  function extremeHighlight(rows: ResultRow[], label: string) {
+    if (!rows.length) return null;
+    const extreme = numberValue(rows[0], varianceColumn);
+    const tied = rows.filter((row) => numberValue(row, varianceColumn) === extreme);
+    const names = tied.map((row) => rowLabel(row, columns)).join(", ");
+    return `${label}: ${names}${tied.length > 1 ? " (empate)" : ""}, com ${formatBRL(extreme)}.`;
+  }
+  const negativeHighlight = extremeHighlight(negativeRows, "Maior variação negativa");
+  const positiveHighlight = extremeHighlight(positiveRows, "Maior variação positiva");
 
   if (mainVariance > 0) {
     return [positiveHighlight, negativeHighlight].filter(
@@ -320,10 +327,15 @@ function budgetVarianceSummary(input: ExecutiveSummaryInput): ExecutiveSummaryRe
     };
   }
 
-  const mainLabel = rowLabel(main, columns);
+  const mainValue = numberValue(main, varianceColumn);
+  const tiedMainRows = validNumericRows(data, varianceColumn)
+    .filter((item) => item.value === mainValue);
+  const mainLabel = tiedMainRows.map((item) => rowLabel(item.row, columns)).join(", ") +
+    (tiedMainRows.length > 1 ? " (empate)" : "");
   const rawVariancePercent = value(main, variancePercentColumn);
-  // A monetary amount in this field is not a percentage, even if it parses.
-  const parsedVariancePercent = hasExplicitReportCurrency(rawVariancePercent)
+  // A monetary amount is not a percentage. For ties, percentages may differ
+  // by row, so do not attribute the first row's percentage to every leader.
+  const parsedVariancePercent = tiedMainRows.length > 1 || hasExplicitReportCurrency(rawVariancePercent)
     ? null
     : parseReportNumber(rawVariancePercent);
   const variancePercentUnit =

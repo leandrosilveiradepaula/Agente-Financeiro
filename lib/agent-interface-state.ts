@@ -86,6 +86,15 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "JSON inválido. Verifique o conteúdo colado." };
   }
 
+  // Array wrappers are supported for a single response. Normalization selects
+  // the first element, so accepting more would silently discard other results.
+  if (Array.isArray(raw) && raw.length > 1) {
+    return {
+      ...initialState,
+      error: "O JSON contém mais de um resultado. Carregue um resultado por vez."
+    };
+  }
+
   const normalized = normalizeWatsonResult(raw);
 
   if (!normalized.success) {
