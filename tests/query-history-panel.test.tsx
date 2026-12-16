@@ -225,6 +225,35 @@ describe("QueryHistoryPanel JSON export", () => {
     expect(text).not.toContain(recent.sql);
   });
 
+  it("reports download failures, cleans up created links and allows retry without changing history", () => {
+    const { createObjectURL, revokeObjectURL, download } = mockDownload();
+    const saved = JSON.stringify([recent]);
+    localStorage.setItem("ducklake:query-history:test-user", saved);
+    const calls = render([recent]);
+
+    createObjectURL.mockImplementationOnce(() => { throw new Error("unavailable"); });
+    click("Baixar histórico em JSON");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível baixar o histórico");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+
+    download.mockImplementationOnce(() => { throw new Error("download blocked"); });
+    click("Baixar histórico em JSON");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível baixar o histórico");
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:history");
+    expect(document.querySelector('a[download="historico-consultas.json"]')).toBeNull();
+
+    click("Baixar histórico em JSON");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('a[download="historico-consultas.json"]')).toBeNull();
+    expect(localStorage.getItem("ducklake:query-history:test-user")).toBe(saved);
+    expect(calls.onSelectItem).not.toHaveBeenCalled();
+    expect(calls.onRemoveItem).not.toHaveBeenCalled();
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+  });
+
   it("disables export for empty history and describes the sensitive contents", () => {
     const { createObjectURL, download } = mockDownload();
     render([]);
