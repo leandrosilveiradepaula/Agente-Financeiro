@@ -50,6 +50,36 @@ describe("agent interface state helpers", () => {
 });
 
 describe("manual Watson execution", () => {
+  it("rejects multiple result envelopes instead of silently loading only the first", () => {
+    const payload = [
+      { columns: ["valor"], rows: [{ valor: 10 }], row_count: 1 },
+      { columns: ["valor"], rows: [{ valor: 20 }], row_count: 1 }
+    ];
+
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("O JSON contém múltiplos retornos. Carregue um resultado por vez.");
+  });
+
+  it("continues to load a single result wrapped in an array", () => {
+    const payload = [{ columns: ["valor"], rows: [{ valor: 10 }], row_count: 1 }];
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([{ valor: 10 }]);
+  });
+
+  it("does not discard a later failure or a second bare row", () => {
+    for (const payload of [
+      [{ rows: [{ valor: 10 }] }, { success: false, error_message: "Falha" }],
+      [{ valor: 10 }, { valor: 20 }]
+    ]) {
+      const result = resolveManualWatsonExecution(JSON.stringify(payload));
+      expect(result.response).toBeNull();
+      expect(result.error).toBe("O JSON contém múltiplos retornos. Carregue um resultado por vez.");
+    }
+  });
+
   it.each([
     [{ success: false, rows: [{ marca: "A" }] }, "A execução no Watson falhou."],
     [

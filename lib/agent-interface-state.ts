@@ -86,6 +86,12 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     return { ...initialState, error: "JSON inválido. Verifique o conteúdo colado." };
   }
 
+  // The normalizer accepts a single wrapped result and reads only its first
+  // item. Reject larger arrays here so manual input cannot silently lose data.
+  if (Array.isArray(raw) && raw.length > 1) {
+    return { ...initialState, error: "O JSON contém múltiplos retornos. Carregue um resultado por vez." };
+  }
+
   const normalized = normalizeWatsonResult(raw);
 
   if (!normalized.success) {
