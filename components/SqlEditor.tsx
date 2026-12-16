@@ -2,7 +2,7 @@
 
 import Editor from "@monaco-editor/react";
 import { Check, Clipboard, FileCode2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SqlGenerationCacheMetadata } from "@/lib/types";
 
 type SqlEditorProps = {
@@ -40,20 +40,54 @@ function cacheBadge(cache?: SqlGenerationCacheMetadata) {
 export function SqlEditor({ sql, canCopy = true, onSqlChange, cache }: SqlEditorProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
+  const [copying, setCopying] = useState(false);
+  const copyingRef = useRef(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(false);
   const badge = cacheBadge(cache);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   async function copySql() {
-    if (!canCopy || !sql.trim()) {
+    if (!canCopy || !sql.trim() || copyingRef.current) {
       return;
     }
 
+    copyingRef.current = true;
+    setCopying(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    setCopied(false);
+    setCopyError("");
+
     try {
-      setCopyError("");
       await navigator.clipboard.writeText(sql);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (mountedRef.current) {
+        setCopied(true);
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopied(false);
+        }, 1800);
+      }
     } catch {
-      setCopyError("Não foi possível copiar a SQL. Selecione o texto e copie manualmente.");
+      if (mountedRef.current) {
+        setCopyError("Não foi possível copiar a SQL. Selecione o texto e copie manualmente.");
+      }
+    } finally {
+      copyingRef.current = false;
+      if (mountedRef.current) {
+        setCopying(false);
+      }
     }
   }
 
@@ -71,7 +105,7 @@ export function SqlEditor({ sql, canCopy = true, onSqlChange, cache }: SqlEditor
         </div>
         <button
           type="button"
-          disabled={!canCopy || !sql.trim()}
+          disabled={!canCopy || !sql.trim() || copying}
           onClick={copySql}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-ink shadow-sm transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
         >
