@@ -22,6 +22,7 @@ type ExecutiveReportActionsProps = {
   data: ResultRow[];
   metadata: ExecutiveReportMetadata;
   executiveSummary: ExecutiveSummaryResult;
+  truncated?: boolean;
   backendMarkdown?: string | null;
   settings?: Pick<
     InterfaceSettings,
@@ -41,6 +42,7 @@ export function ExecutiveReportActions({
   data,
   metadata,
   executiveSummary,
+  truncated,
   backendMarkdown,
   settings,
   onPdfExported
@@ -61,7 +63,8 @@ export function ExecutiveReportActions({
         sql,
         metadata,
         executiveSummary,
-        includeSql: settings?.markdownIncludeSql ?? true
+        includeSql: settings?.markdownIncludeSql ?? true,
+        completeness: { loadedRows: data.length, rowCount: metadata.row_count ?? data.length, truncated }
       })
     );
   }

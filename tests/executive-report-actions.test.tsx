@@ -21,7 +21,7 @@ const summary: ExecutiveSummaryResult = {
   intent: "estouro_orcamento"
 };
 
-function renderActions(backendMarkdown?: string | null, rowCount = 1, pdfMaxRows?: number) {
+function renderActions(backendMarkdown?: string | null, rowCount = 1, pdfMaxRows?: number, truncated?: boolean) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -46,6 +46,7 @@ function renderActions(backendMarkdown?: string | null, rowCount = 1, pdfMaxRows
           success: true
         }}
         executiveSummary={summary}
+        truncated={truncated}
         backendMarkdown={backendMarkdown}
         settings={pdfMaxRows === undefined ? undefined : {
           pdfMaxRows,
@@ -215,6 +216,28 @@ describe("ExecutiveReportActions", () => {
     expect(container?.textContent).toContain("Baixado");
     expect(document.querySelector('a[href="blob:markdown"]')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("includes the partial-result warning in copied and downloaded fallback markdown", async () => {
+    renderActions(null, 1);
+
+    clickButton("Copiar relatório");
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
+    const copied = vi.mocked(navigator.clipboard.writeText).mock.calls[0][0];
+    expect(copied).toContain("Resultado parcial: 1 de 30 linhas informadas foram carregadas.");
+
+    clickButton("Baixar Markdown");
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+    expect(await blob.text()).toBe(copied);
+  });
+
+  it("propagates explicit truncation to fallback markdown even when the count matches", async () => {
+    renderActions(null, 30, undefined, true);
+    clickButton("Copiar relatório");
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
+    const copied = vi.mocked(navigator.clipboard.writeText).mock.calls[0][0];
+    expect(copied).toContain("sinalizado como truncado");
+    expect(copied).toContain("Total de linhas carregadas: 30");
   });
 
   it("downloads fallback markdown when backendMarkdown is absent", () => {
