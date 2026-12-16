@@ -121,11 +121,15 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};
-  const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
+  const rowSources = [record.data, record.rows, result.data, result.rows];
+  const rowSource = rowSources.find(Array.isArray);
   const data = normalizeRows(rowSource);
-  // Do not report success when normalization has silently discarded rows. The
-  // automatic path otherwise presents partial financial results as complete.
-  const invalidRows = Array.isArray(rowSource) && data.length !== rowSource.length;
+  // Reject malformed row containers as well as invalid rows instead of
+  // presenting discarded financial data as a successful empty result. Null
+  // aliases remain optional, and a valid array takes precedence over them.
+  const invalidRows = rowSource
+    ? data.length !== rowSource.length
+    : rowSources.some((value) => value != null);
   const upstreamSuccess = (record.success == null || record.success === true) &&
     (result.success == null || result.success === true);
   const outerColumns = readColumns(record.columns);
