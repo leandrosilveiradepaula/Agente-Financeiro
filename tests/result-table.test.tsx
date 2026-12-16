@@ -507,6 +507,59 @@ describe("pagination and column selection", () => {
     });
   }
 
+  it("clears a filter with no matches, restoring loaded rows and preserving full CSV exports", async () => {
+    const rows = [{ nome: "Alfa", valor: 10 }, { nome: "Beta", valor: 20 }];
+    const view = render(<ResultTable columns={["nome", "valor"]} data={rows} />);
+    const input = view.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!;
+    const clearButton = () => Array.from(view.querySelectorAll("button")).find(
+      (item) => item.textContent?.trim() === "Limpar filtro"
+    );
+    const csv = "nome;valor\nAlfa;10\nBeta;20";
+
+    expect(clearButton()).toBeUndefined();
+    filter(view, "inexistente");
+    expect(clearButton()).toBeDefined();
+    expect(view.querySelector("tbody")?.textContent).toContain("Nenhuma linha encontrada para o filtro aplicado.");
+    expect(view.textContent).toContain("0 de 2 linhas");
+    expect(button(view, "Exportar linhas visíveis (CSV)").disabled).toBe(true);
+    click(button(view, "Exportar CSV"));
+    expect(await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text()).toBe(csv);
+
+    click(clearButton()!);
+    expect(input.value).toBe("");
+    expect(clearButton()).toBeUndefined();
+    expect(view.textContent).toContain("2 de 2 linhas");
+    expect(Array.from(view.querySelectorAll("tbody tr"), (row) => row.querySelector("td")?.textContent)).toEqual(["Alfa", "Beta"]);
+    expect(button(view, "Exportar linhas visíveis (CSV)").disabled).toBe(false);
+    click(button(view, "Exportar CSV"));
+    expect(await (vi.mocked(URL.createObjectURL).mock.calls[1][0] as Blob).text()).toBe(csv);
+    expect(rows).toEqual([{ nome: "Alfa", valor: 10 }, { nome: "Beta", valor: 20 }]);
+  });
+
+  it("clears a matching filter from a later page without changing sorting", () => {
+    const rows = Array.from({ length: 12 }, (_, index) => ({ nome: `Item ${String(index).padStart(2, "0")}` }));
+    const view = render(<ResultTable columns={["nome"]} data={rows} />);
+    pageSize(view, "10");
+    click(button(view, "Ordenar por nome"));
+    click(button(view, "Ordenar por nome"));
+    filter(view, "Item");
+    click(button(view, "Próxima página"));
+    expect(view.textContent).toContain("Página 2 de 2");
+    click(button(view, "Limpar filtro"));
+    expect(view.textContent).toContain("Página 1 de 2; linhas 1–10 de 12 filtradas");
+    expect(view.querySelector("tbody tr td")?.textContent).toBe("Item 11");
+    expect(view.textContent).toContain("Ordenado por nome: decrescente.");
+  });
+
+  it("allows clearing whitespace and preserves the empty loaded-result message", () => {
+    const view = render(<ResultTable columns={["nome"]} data={[]} />);
+    filter(view, "  ");
+    expect(view.textContent).toContain("A execucao retornou colunas, mas nenhuma linha.");
+    click(button(view, "Limpar filtro"));
+    expect(view.querySelector<HTMLInputElement>('input[aria-label="Filtrar resultados"]')!.value).toBe("");
+    expect(view.textContent).toContain("A execucao retornou colunas, mas nenhuma linha.");
+  });
+
   it("keeps the returned total independent of filtering and pagination, and updates it for new data", () => {
     const rows = Array.from({ length: 12 }, (_, index) => ({ nome: `Item ${index}` }));
     const view = render(<ResultTable columns={["nome"]} data={rows} />);
