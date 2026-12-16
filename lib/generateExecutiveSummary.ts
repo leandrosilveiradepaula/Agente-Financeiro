@@ -186,7 +186,9 @@ function isMetricColumn(column: string, data: ResultRow[]) {
     return false;
   }
 
-  return METRIC_PATTERNS.some((pattern) => pattern.test(normalized)) &&
+  // columnKey strips the percent symbol, so names such as "taxa%" do not
+  // match the normalized metric patterns even though they are percentages.
+  return (isPercentageColumn(column) || METRIC_PATTERNS.some((pattern) => pattern.test(normalized))) &&
     validNumericRows(data, column).length > 0;
 }
 
