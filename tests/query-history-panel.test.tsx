@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryHistoryPanel } from "@/components/QueryHistoryPanel";
+import { sanitizeQueryHistoryForPolicy } from "@/lib/history";
 import type { QueryHistoryItem } from "@/lib/types";
 
 let root: Root | null = null;
@@ -149,5 +150,91 @@ describe("QueryHistoryPanel SQL copy", () => {
     await act(async () => { click("Copiar SQL"); });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível copiar a SQL");
     expect(container.textContent).toContain("3 de 3 consultas");
+  });
+});
+
+describe("QueryHistoryPanel JSON export", () => {
+  function readBlob(blob: Blob) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+  }
+
+  function mockDownload() {
+    const createObjectURL = vi.fn((_blob: Blob | MediaSource) => "blob:history");
+    const revokeObjectURL = vi.fn();
+    const BrowserURL = class extends URL {};
+    Object.defineProperties(BrowserURL, {
+      createObjectURL: { value: createObjectURL },
+      revokeObjectURL: { value: revokeObjectURL }
+    });
+    vi.stubGlobal("URL", BrowserURL);
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.isConnected).toBe(true);
+      expect(this.href).toBe("blob:history");
+      expect(this.download).toBe("historico-consultas.json");
+    });
+    return { createObjectURL, revokeObjectURL, download };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("downloads all loaded records as readable JSON even when search and period hide them", async () => {
+    const { createObjectURL, revokeObjectURL, download } = mockDownload();
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const saved = JSON.stringify([recent, old]);
+    localStorage.setItem("ducklake:query-history:test-user", saved);
+    const calls = render();
+    search("despesas");
+    const select = container.querySelector("select")!;
+    act(() => { select.value = "7"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(container.textContent).toContain("0 de 2 consultas");
+    click("Baixar histórico em JSON");
+
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("application/json;charset=utf-8");
+    const text = await readBlob(blob);
+    expect(text).toBe(JSON.stringify([recent, old], null, 2));
+    expect(JSON.parse(text)).toEqual([recent, old]);
+    expect(download).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:history");
+    expect(document.querySelector('a[download="historico-consultas.json"]')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(calls.onSelectItem).not.toHaveBeenCalled();
+    expect(calls.onRemoveItem).not.toHaveBeenCalled();
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+    expect(localStorage.getItem("ducklake:query-history:test-user")).toBe(saved);
+  });
+
+  it("exports only the policy-sanitized items passed to the panel, not raw local storage", async () => {
+    const { createObjectURL } = mockDownload();
+    localStorage.setItem("ducklake:query-history:test-user", JSON.stringify([recent]));
+    const sanitized = sanitizeQueryHistoryForPolicy([recent], { canViewSql: false });
+    render(sanitized);
+    click("Baixar histórico em JSON");
+    const text = await readBlob(createObjectURL.mock.calls[0][0] as Blob);
+    expect(JSON.parse(text)).toEqual(sanitized);
+    expect(text).not.toContain(recent.sql);
+  });
+
+  it("disables export for empty history and describes the sensitive contents", () => {
+    const { createObjectURL, download } = mockDownload();
+    render([]);
+    const button = Array.from(container.querySelectorAll("button"))
+      .find((item) => item.textContent?.trim() === "Baixar histórico em JSON")!;
+    expect(button.disabled).toBe(true);
+    const description = document.getElementById(button.getAttribute("aria-describedby")!);
+    expect(description?.textContent).toContain("pode conter perguntas e SQL");
+    act(() => button.click());
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
   });
 });
