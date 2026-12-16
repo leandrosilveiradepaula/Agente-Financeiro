@@ -6,7 +6,7 @@ type LoadingStateProps = {
 
 export function LoadingState({ message }: LoadingStateProps) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-800">
+    <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-800">
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
       {message}
     </div>
