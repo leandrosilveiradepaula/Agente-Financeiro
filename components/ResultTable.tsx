@@ -2,8 +2,9 @@
 
 import { Download, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { formatCellValue, isNumericDisplayColumn, isPercentageDisplayColumn, isRankingDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
+import { formatCellValue, isNumericDisplayColumn, isRankingDisplayColumn } from "@/lib/number-formatting";
 import { csvFilename } from "@/lib/csv-filename";
+import { compareResultValues } from "@/lib/result-table-sorting";
 import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import type { ResultRow } from "@/lib/types";
 
@@ -13,9 +14,6 @@ type ResultTableProps = {
 };
 
 type SortState = { column: string; direction: "ascending" | "descending" } | null;
-
-// Use Portuguese alphabetical order without treating text codes as numbers.
-const textCollator = new Intl.Collator("pt-BR", { numeric: false });
 
 // Sparse result rows must not pick up Object.prototype members as cell values.
 function rowValue(row: ResultRow, column: string): ResultRow[string] | undefined {
@@ -92,34 +90,6 @@ function exportCsv(columns: string[], data: ResultRow[], visibleOnly = false) {
   }
 }
 
-function compareValues(a: ResultRow[string] | undefined, b: ResultRow[string] | undefined, direction: "ascending" | "descending", column: string) {
-  // Missing values remain last regardless of direction.
-  if (a == null || b == null) {
-    return a == null ? (b == null ? 0 : 1) : -1;
-  }
-
-  const aIsNumber = typeof a === "number" && Number.isFinite(a);
-  const bIsNumber = typeof b === "number" && Number.isFinite(b);
-  let comparison: number;
-
-  if (aIsNumber && bIsNumber) {
-    // Sort percentages in the same units used to render them. For example,
-    // 0.9 is displayed as 90%, while 2 is displayed as 2%.
-    const aValue = isPercentageDisplayColumn(column) ? toPercentagePoints(a) : a;
-    const bValue = isPercentageDisplayColumn(column) ? toPercentagePoints(b) : b;
-    comparison = aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
-  } else if (aIsNumber !== bIsNumber) {
-    // Keep numeric and text values in separate groups rather than coercing text.
-    comparison = aIsNumber ? -1 : 1;
-  } else {
-    const aText = formatCell(a);
-    const bText = formatCell(b);
-    comparison = textCollator.compare(aText, bText);
-  }
-
-  return direction === "ascending" ? comparison : -comparison;
-}
-
 export function ResultTable({ columns, data }: ResultTableProps) {
   const [filter, setFilter] = useState("");
   const [exportError, setExportError] = useState("");
@@ -151,7 +121,7 @@ export function ResultTable({ columns, data }: ResultTableProps) {
     return filteredData
       .map((row, index) => ({ row, index }))
       .sort((a, b) =>
-        compareValues(rowValue(a.row, activeSort.column), rowValue(b.row, activeSort.column), activeSort.direction, activeSort.column) ||
+        compareResultValues(rowValue(a.row, activeSort.column), rowValue(b.row, activeSort.column), activeSort.direction, activeSort.column) ||
         a.index - b.index
       )
       .map(({ row }) => row);

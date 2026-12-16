@@ -350,6 +350,26 @@ describe("interactive result analysis", () => {
     }
   );
 
+  it("sorts explicit percentages alongside numeric fractions in displayed units", async () => {
+    const column = "variacao_perc";
+    const view = render(<ResultTable columns={["nome", column]} data={[
+      { nome: "noventa", [column]: 0.9 },
+      { nome: "dois texto", [column]: "2%" },
+      { nome: "menos meio", [column]: "(0,50%)" },
+      { nome: "dois número", [column]: 2 },
+      { nome: "inválido", [column]: "não informado" },
+      { nome: "ausente", [column]: null }
+    ]} />);
+    const sort = buttonNamed(view, `Ordenar por ${column}`);
+    click(sort);
+    expect(rowNames(view)).toEqual(["menos meio", "dois texto", "dois número", "noventa", "inválido", "ausente"]);
+    click(sort);
+    expect(rowNames(view)).toEqual(["inválido", "noventa", "dois texto", "dois número", "menos meio", "ausente"]);
+    click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+    const csv = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(csv).toBe("nome;variacao_perc\ninválido;não informado\nnoventa;0.9\ndois texto;2%\ndois número;2\nmenos meio;\"(0,50%)\"\nausente;");
+  });
+
   it("displays and sorts percentage rankings as positions, without changing exports", async () => {
     const column = "ranking_por_perc_rol";
     const view = render(<ResultTable columns={["nome", column]} data={[
