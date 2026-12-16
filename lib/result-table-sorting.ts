@@ -1,4 +1,4 @@
-import { isPercentageDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
+import { isPercentageDisplayColumn, isRankingDisplayColumn, toPercentagePoints } from "@/lib/number-formatting";
 import { hasExplicitReportCurrency, hasExplicitReportPercent, parseReportNumber } from "@/lib/report-row-normalization";
 import type { ResultRow } from "@/lib/types";
 
@@ -13,6 +13,14 @@ function comparableNumber(value: ResultRow[string], column: string): number | nu
   // Explicit percentages already denote percentage points, unlike numeric
   // fractions. Do not coerce unmarked strings (which may be identifiers).
   if (isPercentageDisplayColumn(column) && hasExplicitReportPercent(value) && !hasExplicitReportCurrency(value)) {
+    return parseReportNumber(value);
+  }
+
+  // Currency-formatted strings in monetary columns must sort by amount, not
+  // alphabetically, including when mixed with numeric values. Rankings remain
+  // positions, and ambiguous or contradictory strings remain text.
+  if (column.toLowerCase().endsWith("_rs") && !isRankingDisplayColumn(column) &&
+      hasExplicitReportCurrency(value) && !hasExplicitReportPercent(value)) {
     return parseReportNumber(value);
   }
   return null;

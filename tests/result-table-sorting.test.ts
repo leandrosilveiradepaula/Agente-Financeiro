@@ -14,4 +14,19 @@ describe("result table percentage sorting", () => {
     expect(compareResultValues("R$ 50%", 0.5, "ascending", "margem%")).toBeGreaterThan(0);
     expect(compareResultValues("inválido%", 0.5, "ascending", "margem%")).toBeGreaterThan(0);
   });
+
+  it("sorts explicitly formatted currency in monetary columns by amount", () => {
+    expect(compareResultValues("R$ 10,00", "R$ 2,00", "ascending", "valor_rs")).toBeGreaterThan(0);
+    expect(compareResultValues("R$ 2,00", 2, "ascending", "valor_RS")).toBe(0);
+    expect(compareResultValues("(R$ 10,00)", -2, "descending", "valor_rs")).toBeGreaterThan(0);
+    expect(compareResultValues(null, "R$ 2,00", "descending", "valor_rs")).toBeGreaterThan(0);
+  });
+
+  it("does not coerce unmarked, contradictory, malformed or ranking strings as currency", () => {
+    expect(compareResultValues("10", "2", "ascending", "valor_rs")).toBeLessThan(0);
+    expect(compareResultValues("R$ 10", "R$ 2", "ascending", "codigo")).toBeLessThan(0);
+    expect(compareResultValues("R$ 10", "R$ 2", "ascending", "ranking_valor_rs")).toBeLessThan(0);
+    expect(compareResultValues("R$ 10%", 2, "ascending", "valor_rs")).toBeGreaterThan(0);
+    expect(compareResultValues("R$ inválido", 2, "ascending", "valor_rs")).toBeGreaterThan(0);
+  });
 });
