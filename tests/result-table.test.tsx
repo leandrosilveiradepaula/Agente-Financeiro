@@ -370,6 +370,29 @@ describe("interactive result analysis", () => {
     expect(csv).toBe("nome;variacao_perc\ninválido;não informado\nnoventa;0.9\ndois texto;2%\ndois número;2\nmenos meio;\"(0,50%)\"\nausente;");
   });
 
+  it("sorts formatted currency with numeric amounts and exports the original values", async () => {
+    const column = "valor_rs";
+    const data = [
+      { nome: "dez", [column]: "R$ 10,00" },
+      { nome: "dois texto", [column]: "R$ 2,00" },
+      { nome: "negativo", [column]: "(R$ 3,00)" },
+      { nome: "dois número", [column]: 2 },
+      { nome: "ausente", [column]: null }
+    ];
+    const view = render(<ResultTable columns={["nome", column]} data={data} />);
+    const sort = buttonNamed(view, `Ordenar por ${column}`);
+    click(sort);
+    expect(rowNames(view)).toEqual(["negativo", "dois texto", "dois número", "dez", "ausente"]);
+    click(sort);
+    expect(rowNames(view)).toEqual(["dez", "dois texto", "dois número", "negativo", "ausente"]);
+    click(buttonNamed(view, "Exportar linhas visíveis (CSV)"));
+    const csv = await (vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(csv).toBe('nome;valor_rs\ndez;"R$ 10,00"\ndois texto;"R$ 2,00"\ndois número;2\nnegativo;"(R$ 3,00)"\nausente;');
+    click(buttonNamed(view, "Exportar CSV"));
+    const original = await (vi.mocked(URL.createObjectURL).mock.calls[1][0] as Blob).text();
+    expect(original).toBe('nome;valor_rs\ndez;"R$ 10,00"\ndois texto;"R$ 2,00"\nnegativo;"(R$ 3,00)"\ndois número;2\nausente;');
+  });
+
   it("displays and sorts percentage rankings as positions, without changing exports", async () => {
     const column = "ranking_por_perc_rol";
     const view = render(<ResultTable columns={["nome", column]} data={[
