@@ -58,6 +58,26 @@ function manualRowSources(raw: unknown): unknown[][] {
   return [record.data, record.rows, result.data, result.rows].filter(Array.isArray);
 }
 
+function isComparableRow(row: unknown): row is Record<string, string | number | boolean | null> {
+  return isRecord(row) && Object.values(row).every((value) =>
+    value === null || typeof value === "string" || typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  );
+}
+
+// Compare row aliases without depending on JSON object key order. Row order,
+// however, is significant for the displayed result and exported data.
+function sameRows(first: unknown[], second: unknown[]): boolean {
+  return first.length === second.length && first.every((row, index) => {
+    const other = second[index];
+    if (!isRecord(row) || !isRecord(other)) return false;
+    const keys = Object.keys(row);
+    return keys.length === Object.keys(other).length && keys.every((key) =>
+      Object.prototype.hasOwnProperty.call(other, key) && row[key] === other[key]
+    );
+  });
+}
+
 // Normalization falls back to data.length when the count is missing or invalid.
 // For an empty result, that fallback is not evidence of an explicit zero count.
 function explicitRowCounts(raw: unknown): number[] {
@@ -139,6 +159,15 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
   // An empty preferred alias can hide populated fallback aliases. Do not
   // present such a payload as a complete zero-row result.
   if (!normalized.data.length && rowSources.some((rows) => rows.length > 0)) {
+    return { ...initialState, error: "O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar." };
+  }
+
+  // Multiple valid, populated aliases must describe the same rows. Otherwise
+  // choosing the first silently hides values. Empty or malformed fallback
+  // aliases remain optional for compatibility with existing payloads.
+  if (rowSource?.length && rowSources.some((rows) =>
+    rows !== rowSource && rows.length > 0 && rows.every(isComparableRow) && !sameRows(rowSource, rows)
+  )) {
     return { ...initialState, error: "O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar." };
   }
 
