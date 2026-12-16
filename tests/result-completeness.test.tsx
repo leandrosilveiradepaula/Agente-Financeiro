@@ -46,6 +46,23 @@ describe("result completeness warning", () => {
     expect(markup).toContain("Total de linhas carregadas: 1");
   });
 
+  it("shows a warning only for serialized true truncation flags", () => {
+    for (const [outer, nested, expected] of [
+      ["false", undefined, false],
+      [false, "true", true],
+      ["false", true, true]
+    ] as const) {
+      const result = resolveManualWatsonExecution(JSON.stringify({
+        columns: ["valor"], rows: [{ valor: 100 }], row_count: 1,
+        truncated: outer, result: { truncated: nested }
+      })).response;
+
+      expect(result?.truncated).toBe(expected);
+      const markup = renderToStaticMarkup(<ResultCompletenessWarning result={result ?? null} />);
+      expect(markup.includes("sinalizado como truncado")).toBe(expected);
+    }
+  });
+
   it("does not warn for complete, empty, absent, or failed results", () => {
     for (const result of [complete, { ...complete, data: [], row_count: 0 }, null, { ...complete, success: false, truncated: true }]) {
       expect(renderToStaticMarkup(<ResultCompletenessWarning result={result} />)).toBe("");

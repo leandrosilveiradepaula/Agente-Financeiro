@@ -151,6 +151,16 @@ describe("manual Watson execution", () => {
     });
   });
 
+  it("accepts a complete empty result with serialized false but rejects nested serialized true", () => {
+    const payload = { columns: ["marca"], rows: [], row_count: 0, truncated: "false" };
+    expect(resolveManualWatsonExecution(JSON.stringify(payload)).response?.truncated).toBe(false);
+    const incomplete = resolveManualWatsonExecution(JSON.stringify({
+      ...payload, result: { truncated: "true" }
+    }));
+    expect(incomplete.response).toBeNull();
+    expect(incomplete.error).toBe("Nenhum dado encontrado no retorno.");
+  });
+
   it.each([
     { columns: ["marca"] },
     { columns: ["marca"], rows: [] },
