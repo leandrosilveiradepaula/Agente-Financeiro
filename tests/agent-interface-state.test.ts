@@ -128,7 +128,8 @@ describe("manual Watson execution", () => {
     { columns: ["marca"], rows: [], row_count: -1 },
     { result: { columns: ["marca"], data: [], rowCount: null } },
     { columns: ["marca"], rows: [], row_count: 3 },
-    { columns: ["marca"], rows: [], truncated: true }
+    { columns: ["marca"], rows: [], truncated: true },
+    { truncated: false, result: { columns: ["marca"], rows: [], row_count: 0, truncated: true } }
   ])("does not mistake missing or incomplete rows for a zero-row result: %j", (payload) => {
     const result = resolveManualWatsonExecution(JSON.stringify(payload));
 

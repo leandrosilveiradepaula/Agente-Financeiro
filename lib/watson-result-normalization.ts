@@ -165,7 +165,8 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     columns,
     data,
     raw,
-    truncated: Boolean(record.truncated ?? result.truncated ?? false),
+    // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
+    truncated: result.truncated === true || Boolean(record.truncated ?? result.truncated ?? false),
     error_message: errorMessage,
     relatorio_executivo: relatorioExecutivo,
     executive_summary: executiveSummary,
