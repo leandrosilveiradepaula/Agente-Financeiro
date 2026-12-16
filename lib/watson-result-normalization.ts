@@ -33,6 +33,20 @@ function asElapsedTime(value: unknown): number | null {
   return parsed !== null && parsed >= 0 ? parsed : null;
 }
 
+function truncationFlag(value: unknown): boolean {
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
+  // Preserve the previous conservative handling of other non-boolean values.
+  return Boolean(value);
+}
+
+function explicitlyTruncated(value: unknown): boolean {
+  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+}
+
 function isResultRow(value: unknown): value is ResultRow {
   if (!isRecord(value)) {
     return false;
@@ -199,7 +213,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     data: upstreamSuccess && invalidRows ? [] : data,
     raw,
     // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
-    truncated: result.truncated === true || Boolean(record.truncated ?? result.truncated ?? false),
+    truncated: explicitlyTruncated(result.truncated) || truncationFlag(record.truncated ?? result.truncated),
     error_message: errorMessage,
     relatorio_executivo: relatorioExecutivo,
     executive_summary: executiveSummary,

@@ -110,6 +110,18 @@ describe("normalizeWatsonResult", () => {
     expect(normalizeWatsonResult(payload).truncated).toBe(expected);
   });
 
+  it.each([
+    [{ truncated: "false" }, false],
+    [{ result: { truncated: " FALSE " } }, false],
+    [{ truncated: " true " }, true],
+    [{ truncated: false, result: { truncated: " TRUE " } }, true],
+    [{ truncated: "false", result: { truncated: true } }, true],
+    [{ truncated: "false", result: { truncated: "false" } }, false],
+    [{ truncated: "unknown" }, true]
+  ])("interprets serialized truncation flags without hiding nested truncation: %j", (payload, expected) => {
+    expect(normalizeWatsonResult(payload).truncated).toBe(expected);
+  });
+
   it("preserves valid primary numeric metadata, including zero", () => {
     const result = normalizeWatsonResult({
       ...metadataWithValidAliases,
