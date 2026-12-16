@@ -7,6 +7,24 @@ function normalizeText(value: string) {
 }
 
 describe("generateExecutiveSummary", () => {
+  it("formats camelCase percentage metrics in ranking highlights and rejects currency values", () => {
+    const columns = ["entidade", "ranking_resultadoPerc", "resultadoPerc"];
+    const summarize = (metric: string | number) => generateExecutiveSummary({
+      columns,
+      data: [{ entidade: "Alfa", ranking_resultadoPerc: 1, resultadoPerc: metric }]
+    }).highlights.map(normalizeText);
+
+    expect(summarize(0.29)).toEqual([
+      "ranking_resultadoPerc: liderança na posição 1 para Alfa, com resultadoPerc de 29,00%."
+    ]);
+    expect(summarize("0,29%")).toEqual([
+      "ranking_resultadoPerc: liderança na posição 1 para Alfa, com resultadoPerc de 0,29%."
+    ]);
+    expect(summarize("R$ 100")).toEqual([
+      "ranking_resultadoPerc: liderança na posição 1 para Alfa."
+    ]);
+  });
+
   it("does not substitute a different case-sensitive column for missing or null variance values", () => {
     const columns = ["centro_custo", "variancia_rs", "VARIANCIA_RS"];
     const data = [

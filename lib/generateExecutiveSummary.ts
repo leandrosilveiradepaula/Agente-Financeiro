@@ -116,7 +116,9 @@ function text(row: ResultRow | undefined, column?: string, fallback = "não info
 }
 
 function isPercentageColumn(column: string) {
-  const normalized = columnKey(column);
+  // Match camelCase `perc` tokens just as the result table does, without
+  // interpreting words such as "percurso" as percentages.
+  const normalized = columnKey(column.replace(/([a-z0-9])([A-Z])/g, "$1_$2"));
   return column.includes("%") || /(^|_)perc(_|$)/.test(normalized) || normalized.includes("percentual");
 }
 

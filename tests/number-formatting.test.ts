@@ -45,6 +45,23 @@ describe("ranking display", () => {
     expect(formatCellValue("composicao_perc", 0.5)).toBe("50,00%");
   });
 
+  it("does not interpret words containing perc as percentages", () => {
+    for (const column of ["margem_percurso", "percepcao", "percorrido"]) {
+      expect(isPercentageDisplayColumn(column)).toBe(false);
+      expect(isNumericDisplayColumn(column)).toBe(false);
+      expect(formatCellValue(column, 0.5)).toBe("0,5");
+    }
+  });
+
+  it.each(["variacao_perc", "margemPerc", "percMargem", "PERC", "percentual_variacao", "margem%"])(
+    "still recognizes the percentage column %s",
+    (column) => {
+      expect(isPercentageDisplayColumn(column)).toBe(true);
+      expect(isNumericDisplayColumn(column)).toBe(true);
+      expect(formatCellValue(column, 0.5)).toBe("50,00%");
+    }
+  );
+
   it("still formats non-ranking percentage and currency columns normally", () => {
     expect(formatCellValue("resultado_perc_rol", 0.5)).toBe("50,00%");
     expect(formatCellValue("valor_rs", 2)).toMatch(/2,00/);
