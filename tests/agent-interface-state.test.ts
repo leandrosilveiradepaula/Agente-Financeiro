@@ -202,6 +202,29 @@ describe("manual Watson execution", () => {
   });
 
   it.each([
+    { columns: ["valor"], rows: [], row_count: 0, rowCount: 3 },
+    { columns: ["valor"], rows: [], row_count: "0", result: { row_count: "2" } },
+    [{ result: { columns: ["valor"], data: [], row_count: 0, rowCount: 1 } }]
+  ])("rejects an empty result when another valid count reports rows: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("O JSON contém quantidades de linhas conflitantes. Corrija o retorno antes de carregar.");
+  });
+
+  it("accepts agreeing zero counts and ignores invalid count aliases", () => {
+    const payload = {
+      columns: ["valor"], rows: [], row_count: 0, rowCount: "0",
+      result: { row_count: -1, rowCount: "inválido" }
+    };
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([]);
+    expect(result.response?.row_count).toBe(0);
+  });
+
+  it.each([
     { rows: [{ marca: "A" }], row_count: 0 },
     { result: { data: [{ marca: "A" }, { marca: "B" }], rowCount: "1", truncated: true } }
   ])("rejects a reported count smaller than the supplied rows: %j", (payload) => {

@@ -60,14 +60,16 @@ function manualRowSources(raw: unknown): unknown[][] {
 
 // Normalization falls back to data.length when the count is missing or invalid.
 // For an empty result, that fallback is not evidence of an explicit zero count.
-function hasExplicitZeroRowCount(raw: unknown): boolean {
+function explicitRowCounts(raw: unknown): number[] {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};
 
-  return [record.row_count, record.rowCount, result.row_count, result.rowCount].some((value) =>
-    value === 0 || (typeof value === "string" && value.trim() !== "" && Number(value) === 0)
-  );
+  return [record.row_count, record.rowCount, result.row_count, result.rowCount].flatMap((value) => {
+    const count = typeof value === "number" ? value :
+      typeof value === "string" && value.trim() ? Number(value) : NaN;
+    return Number.isSafeInteger(count) && count >= 0 ? [count] : [];
+  });
 }
 
 export function resolveManualWatsonExecution(json: string): ExecutionStateSnapshot {
@@ -121,11 +123,17 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
 
   // An explicit, complete zero-row result with a schema is a valid query result.
   // Missing rows or contradictory metadata must not be presented as an empty result.
+  const rowCounts = explicitRowCounts(raw);
   if (!normalized.data.length && !(
     rowSource && normalized.columns.length && normalized.row_count === 0 &&
-    hasExplicitZeroRowCount(raw) && !normalized.truncated
+    rowCounts.includes(0) && !normalized.truncated
   )) {
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
+  }
+
+  // A preferred zero count must not hide a valid positive total in another alias.
+  if (!normalized.data.length && rowCounts.some((count) => count > 0)) {
+    return { ...initialState, error: "O JSON contém quantidades de linhas conflitantes. Corrija o retorno antes de carregar." };
   }
 
   // An empty preferred alias can hide populated fallback aliases. Do not
