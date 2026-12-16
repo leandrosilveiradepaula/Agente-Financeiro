@@ -103,6 +103,7 @@ export function QueryHistoryPanel({
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState<QueryHistoryPeriod>("all");
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [exportError, setExportError] = useState("");
   const searchId = useId();
   const periodId = useId();
   const exportDescriptionId = useId();
@@ -110,23 +111,31 @@ export function QueryHistoryPanel({
   const filtered = query.trim() !== "" || period !== "all";
 
   useEffect(() => {
-    if (items.length === 0) setConfirmingClear(false);
+    if (items.length === 0) {
+      setConfirmingClear(false);
+      setExportError("");
+    }
   }, [items.length]);
 
   function exportHistory() {
     if (items.length === 0) return;
-    const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    let link: HTMLAnchorElement | undefined;
+    setExportError("");
     try {
-      link = document.createElement("a");
-      link.href = url;
-      link.download = "historico-consultas.json";
-      document.body.appendChild(link);
-      link.click();
-    } finally {
-      link?.remove();
-      URL.revokeObjectURL(url);
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      let link: HTMLAnchorElement | undefined;
+      try {
+        link = document.createElement("a");
+        link.href = url;
+        link.download = "historico-consultas.json";
+        document.body.appendChild(link);
+        link.click();
+      } finally {
+        link?.remove();
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      setExportError("Não foi possível baixar o histórico. Tente novamente.");
     }
   }
 
@@ -165,6 +174,8 @@ export function QueryHistoryPanel({
           O arquivo contém todas as consultas carregadas, inclusive as ocultas pelos filtros, e pode conter perguntas e SQL.
         </p>
       </div>
+
+      {exportError ? <p role="alert" className="mb-3 text-sm text-rose-700">{exportError}</p> : null}
 
       {items.length > 0 && confirmingClear ? (
         <div role="group" aria-label="Confirmação de limpeza do histórico" className="mb-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-ink">
