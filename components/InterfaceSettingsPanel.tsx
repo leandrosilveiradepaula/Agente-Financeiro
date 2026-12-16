@@ -11,6 +11,13 @@ type InterfaceSettingsPanelProps = {
   onResetSettings: () => void;
 };
 
+type NumericKey = "pdfMaxRows" | "pdfMaxColumns" | "pdfMaxSqlLines";
+type SettingsDraft = Omit<InterfaceSettings, NumericKey> & Record<NumericKey, number | "">;
+
+function inputNumber(value: string): number | "" {
+  return value === "" ? "" : Number(value);
+}
+
 function numericValue(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
@@ -20,14 +27,16 @@ export function InterfaceSettingsPanel({
   onSaveSettings,
   onResetSettings
 }: InterfaceSettingsPanelProps) {
-  const [draft, setDraft] = useState<InterfaceSettings>(settings);
+  const [draft, setDraft] = useState<SettingsDraft>(settings);
   const [message, setMessage] = useState("");
+  const [showValidation, setShowValidation] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
+    setShowValidation(false);
   }, [settings]);
 
-  function update<K extends keyof InterfaceSettings>(key: K, value: InterfaceSettings[K]) {
+  function update<K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) {
     setDraft((current) => ({
       ...current,
       [key]: value
@@ -36,6 +45,13 @@ export function InterfaceSettingsPanel({
   }
 
   function saveSettings() {
+    if (draft.pdfMaxRows === "" || draft.pdfMaxColumns === "" || draft.pdfMaxSqlLines === "") {
+      setMessage("");
+      setShowValidation(true);
+      return;
+    }
+
+    setShowValidation(false);
     const normalized: InterfaceSettings = {
       ...draft,
       pdfMaxRows: numericValue(draft.pdfMaxRows, 5, 50),
@@ -52,6 +68,7 @@ export function InterfaceSettingsPanel({
   function restoreDefaults() {
     const defaults = getDefaultInterfaceSettings();
     setDraft(defaults);
+    setShowValidation(false);
     onResetSettings();
     setMessage("Padrão restaurado.");
     window.setTimeout(() => setMessage(""), 1800);
@@ -75,7 +92,9 @@ export function InterfaceSettingsPanel({
               min={5}
               max={50}
               value={draft.pdfMaxRows}
-              onChange={(event) => update("pdfMaxRows", Number(event.target.value))}
+              onChange={(event) => update("pdfMaxRows", inputNumber(event.target.value))}
+              aria-invalid={showValidation && draft.pdfMaxRows === ""}
+              aria-describedby={showValidation && draft.pdfMaxRows === "" ? "pdf-numeric-error" : undefined}
               className="mt-1 h-9 w-full rounded-md border border-slate-200 px-2 text-sm text-ink shadow-sm focus:border-blue-400 focus:outline-none"
             />
           </label>
@@ -88,7 +107,9 @@ export function InterfaceSettingsPanel({
               min={4}
               max={15}
               value={draft.pdfMaxColumns}
-              onChange={(event) => update("pdfMaxColumns", Number(event.target.value))}
+              onChange={(event) => update("pdfMaxColumns", inputNumber(event.target.value))}
+              aria-invalid={showValidation && draft.pdfMaxColumns === ""}
+              aria-describedby={showValidation && draft.pdfMaxColumns === "" ? "pdf-numeric-error" : undefined}
               className="mt-1 h-9 w-full rounded-md border border-slate-200 px-2 text-sm text-ink shadow-sm focus:border-blue-400 focus:outline-none"
             />
           </label>
@@ -103,7 +124,9 @@ export function InterfaceSettingsPanel({
             min={30}
             max={300}
             value={draft.pdfMaxSqlLines}
-            onChange={(event) => update("pdfMaxSqlLines", Number(event.target.value))}
+            onChange={(event) => update("pdfMaxSqlLines", inputNumber(event.target.value))}
+            aria-invalid={showValidation && draft.pdfMaxSqlLines === ""}
+            aria-describedby={showValidation && draft.pdfMaxSqlLines === "" ? "pdf-numeric-error" : undefined}
             className="mt-1 h-9 w-full rounded-md border border-slate-200 px-2 text-sm text-ink shadow-sm focus:border-blue-400 focus:outline-none"
           />
         </label>
@@ -149,6 +172,13 @@ export function InterfaceSettingsPanel({
             </label>
           ))}
         </div>
+
+        {showValidation &&
+        (draft.pdfMaxRows === "" || draft.pdfMaxColumns === "" || draft.pdfMaxSqlLines === "") ? (
+          <div id="pdf-numeric-error" role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+            Preencha todos os campos numéricos de PDF antes de salvar.
+          </div>
+        ) : null}
 
         {message ? (
           <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
