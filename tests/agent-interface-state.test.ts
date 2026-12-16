@@ -161,6 +161,28 @@ describe("manual Watson execution", () => {
     expect(result.error).toBe("O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar.");
   });
 
+  it.each([
+    { columns: ["valor"], rows: [], row_count: 0, rowCount: 3 },
+    { columns: ["valor"], rows: [], row_count: 0, result: { rowCount: "3" } },
+    { result: { columns: ["valor"], rows: [], row_count: 0, rowCount: 3 } },
+    [{ columns: ["valor"], rows: [], rowCount: "0", result: { row_count: 3 } }]
+  ])("rejects an empty result when another valid count indicates missing rows: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("Nenhum dado encontrado no retorno.");
+  });
+
+  it("accepts empty results with consistent or invalid secondary counts", () => {
+    const payload = {
+      columns: ["valor"], rows: [], row_count: 0, rowCount: "0",
+      result: { row_count: "inválido", rowCount: -1 }
+    };
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+    expect(result.error).toBe("");
+    expect(result.response?.data).toEqual([]);
+    expect(result.response?.row_count).toBe(0);
+  });
+
   it("accepts redundant empty aliases and preserves a populated preferred alias", () => {
     const empty = resolveManualWatsonExecution(JSON.stringify({
       columns: ["valor"], data: [], rows: [], row_count: 0, result: { rows: [] }

@@ -58,16 +58,21 @@ function manualRowSources(raw: unknown): unknown[][] {
   return [record.data, record.rows, result.data, result.rows].filter(Array.isArray);
 }
 
-// Normalization falls back to data.length when the count is missing or invalid.
-// For an empty result, that fallback is not evidence of an explicit zero count.
-function hasExplicitZeroRowCount(raw: unknown): boolean {
+// A complete empty result needs an explicit zero, without another valid
+// count indicating that rows may be missing. Ignore absent or invalid aliases.
+function hasUnambiguousZeroRowCount(raw: unknown): boolean {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};
+  const counts = [record.row_count, record.rowCount, result.row_count, result.rowCount]
+    .map((value) => {
+      if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+      const count = Number(value);
+      return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    })
+    .filter((count): count is number => count !== null);
 
-  return [record.row_count, record.rowCount, result.row_count, result.rowCount].some((value) =>
-    value === 0 || (typeof value === "string" && value.trim() !== "" && Number(value) === 0)
-  );
+  return counts.length > 0 && counts.every((count) => count === 0);
 }
 
 export function resolveManualWatsonExecution(json: string): ExecutionStateSnapshot {
@@ -123,7 +128,7 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
   // Missing rows or contradictory metadata must not be presented as an empty result.
   if (!normalized.data.length && !(
     rowSource && normalized.columns.length && normalized.row_count === 0 &&
-    hasExplicitZeroRowCount(raw) && !normalized.truncated
+    hasUnambiguousZeroRowCount(raw) && !normalized.truncated
   )) {
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
   }
