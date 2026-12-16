@@ -24,6 +24,31 @@ describe("normalizeWatsonResult", () => {
     expect(result.raw).toBe(raw);
   });
 
+  it.each([
+    { payload: null }, { payload: "" }, { payload: "erro" }, { payload: 42 }, { payload: false },
+    { payload: [] }, { payload: [null] }, { payload: ["erro"] },
+    { payload: { result: "<html>erro</html>" } }, { payload: { result: [] } }
+  ])(
+    "rejects malformed payloads instead of reporting an empty successful result: $payload",
+    ({ payload }) => {
+      const result = normalizeWatsonResult(payload);
+
+      expect(result.success).toBe(false);
+      expect(result.error_message).toBe("Formato inesperado no retorno do Watson.");
+      expect(result.error).toBe(result.error_message);
+      expect(result.columns).toEqual([]);
+      expect(result.data).toEqual([]);
+      expect(result.raw).toBe(payload);
+    }
+  );
+
+  it("preserves valid outer rows and explicit upstream errors with an unused malformed result", () => {
+    const rows = [{ valor: 10 }];
+    expect(normalizeWatsonResult({ data: rows, result: "unused" })).toMatchObject({ success: true, data: rows });
+    expect(normalizeWatsonResult({ success: false, error_message: "Falha", result: "erro" }))
+      .toMatchObject({ success: false, error_message: "Falha", data: [] });
+  });
+
   it("continues to accept a single wrapped result", () => {
     const payload = { success: true, columns: ["valor"], data: [{ valor: 10 }], row_count: 1 };
     const result = normalizeWatsonResult([payload]);

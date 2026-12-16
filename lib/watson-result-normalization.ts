@@ -163,6 +163,11 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const invalidRows = rowSource
     ? data.length !== rowSource.length
     : rowSources.some((value) => value != null);
+  // Non-JSON HTTP bodies are wrapped as { result: text } by the caller.
+  // Neither they nor non-object payloads are valid empty query results. A
+  // valid outer row array still takes precedence over an unused result field.
+  const invalidPayload = !isRecord(payload) ||
+    (!rowSource && record.result != null && !isRecord(record.result));
   const upstreamSuccess = (record.success == null || record.success === true) &&
     (result.success == null || result.success === true);
   const outerColumns = readColumns(record.columns);
@@ -181,7 +186,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     result.success === false && record.success !== false
       ? nestedErrorMessage || outerErrorMessage
       : outerErrorMessage || nestedErrorMessage;
-  const errorMessage = upstreamSuccess && invalidRows
+  const errorMessage = upstreamSuccess && (invalidRows || invalidPayload)
     ? "Formato inesperado no retorno do Watson."
     : upstreamErrorMessage;
   const relatorioExecutivo =
@@ -195,7 +200,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(result.relatorio_executivo_markdown).trim();
 
   return {
-    success: upstreamSuccess && !invalidRows,
+    success: upstreamSuccess && !invalidRows && !invalidPayload,
     query_id:
       asString(record.query_id).trim() ||
       asString(record.queryId).trim() ||
@@ -210,7 +215,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     columns,
     // Failed upstream responses retain their diagnostics and data as before;
     // locally rejected results must not feed the table or executive summary.
-    data: upstreamSuccess && invalidRows ? [] : data,
+    data: upstreamSuccess && (invalidRows || invalidPayload) ? [] : data,
     raw,
     // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
     truncated: explicitlyTruncated(result.truncated) || truncationFlag(record.truncated ?? result.truncated),
