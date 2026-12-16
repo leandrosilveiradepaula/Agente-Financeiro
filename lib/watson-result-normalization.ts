@@ -41,7 +41,7 @@ function isResultRow(value: unknown): value is ResultRow {
   return Object.values(value).every(
     (item) =>
       typeof item === "string" ||
-      typeof item === "number" ||
+      (typeof item === "number" && Number.isFinite(item)) ||
       typeof item === "boolean" ||
       item === null
   );
@@ -123,6 +123,11 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
   const result = isRecord(record.result) ? record.result : {};
   const rowSource = [record.data, record.rows, result.data, result.rows].find(Array.isArray);
   const data = normalizeRows(rowSource);
+  // Do not report success when normalization has silently discarded rows. The
+  // automatic path otherwise presents partial financial results as complete.
+  const invalidRows = Array.isArray(rowSource) && data.length !== rowSource.length;
+  const upstreamSuccess = (record.success == null || record.success === true) &&
+    (result.success == null || result.success === true);
   const outerColumns = readColumns(record.columns);
   const columnsFromPayload = outerColumns.length ? outerColumns : readColumns(result.columns);
   const inferredColumns = columnsFromPayload.length ? [] : inferColumns(data);
@@ -135,10 +140,13 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     data.length;
   const outerErrorMessage = readErrorMessage(record);
   const nestedErrorMessage = readErrorMessage(result);
-  const errorMessage =
+  const upstreamErrorMessage =
     result.success === false && record.success !== false
       ? nestedErrorMessage || outerErrorMessage
       : outerErrorMessage || nestedErrorMessage;
+  const errorMessage = upstreamSuccess && invalidRows
+    ? "Formato inesperado no retorno do Watson."
+    : upstreamErrorMessage;
   const relatorioExecutivo =
     normalizeExecutiveSummary(record.relatorio_executivo) ??
     normalizeExecutiveSummary(result.relatorio_executivo);
@@ -150,7 +158,7 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
     asString(result.relatorio_executivo_markdown).trim();
 
   return {
-    success: (record.success == null || record.success === true) && (result.success == null || result.success === true),
+    success: upstreamSuccess && !invalidRows,
     query_id:
       asString(record.query_id).trim() ||
       asString(record.queryId).trim() ||
@@ -163,7 +171,9 @@ export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
       asElapsedTime(result.executionTimeMs),
     row_count: rowCount,
     columns,
-    data,
+    // Failed upstream responses retain their diagnostics and data as before;
+    // locally rejected results must not feed the table or executive summary.
+    data: upstreamSuccess && invalidRows ? [] : data,
     raw,
     // A wrapper's false flag cannot make a nested, explicitly truncated result complete.
     truncated: result.truncated === true || Boolean(record.truncated ?? result.truncated ?? false),

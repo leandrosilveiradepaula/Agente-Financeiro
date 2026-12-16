@@ -157,6 +157,38 @@ describe("normalizeWatsonResult", () => {
     expect(result.row_count).toBe(1);
   });
 
+  it.each([
+    { rows: [{ valor: 10 }, { valor: { amount: 20 } }] },
+    { result: { data: [{ valor: 10 }, null] } },
+    { rows: [{ valor: 10 }, { valor: Infinity }] },
+    { rows: [42] }
+  ])("rejects successful results if any selected rows cannot be retained: %j", (payload) => {
+    const result = normalizeWatsonResult(payload);
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Formato inesperado no retorno do Watson.");
+    expect(result.error).toBe(result.error_message);
+    expect(result.data).toEqual([]);
+  });
+
+  it("preserves upstream failures even if their rows are malformed", () => {
+    const result = normalizeWatsonResult({
+      success: false, error_message: "Consulta interrompida", rows: [{ valor: 10 }, null]
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("Consulta interrompida");
+    expect(result.data).toEqual([{ valor: 10 }]);
+  });
+
+  it("does not inspect rows from an unused fallback", () => {
+    const rows = [{ valor: 10 }];
+    const result = normalizeWatsonResult({ data: rows, result: { rows: [null] } });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual(rows);
+  });
+
   it("preserves an explicit empty row array over a populated fallback", () => {
     const result = normalizeWatsonResult({
       data: [],
