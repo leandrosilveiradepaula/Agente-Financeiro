@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
+import { ManualWatsonResultInput } from "@/components/ManualWatsonResultInput";
 
 vi.mock("@/components/SqlEditor", () => ({
   SqlEditor: ({ sql }: { sql: string }) => <div data-testid="sql">{sql}</div>
@@ -56,6 +57,54 @@ afterEach(() => {
 });
 
 describe("manual Watson JSON input", () => {
+  it("only allows loading nonblank input when SQL generation is not in progress", () => {
+    const onLoadResult = vi.fn();
+    function ControlledInput({ generationInProgress }: { generationInProgress: boolean }) {
+      const [value, setValue] = React.useState("");
+      return <ManualWatsonResultInput
+        value={value}
+        onValueChange={setValue}
+        onLoadResult={onLoadResult}
+        onClearJson={() => setValue("")}
+        generationInProgress={generationInProgress}
+      />;
+    }
+    function render(generationInProgress: boolean) {
+      act(() => root.render(<ControlledInput generationInProgress={generationInProgress} />));
+    }
+    function loadButton() {
+      return Array.from(container.querySelectorAll("button"))
+        .find((button) => button.textContent?.trim() === "Carregar Resultado")!;
+    }
+    function expectDisabled() {
+      expect(loadButton().disabled).toBe(true);
+      act(() => loadButton().click());
+    }
+
+    render(false);
+    expectDisabled();
+    enterJson("  \n\t\u00a0 ");
+    expectDisabled();
+    expect(onLoadResult).not.toHaveBeenCalled();
+
+    enterJson('  {"rows":[]}  ');
+    expect(loadButton().disabled).toBe(false);
+    click("Carregar Resultado");
+    expect(onLoadResult).toHaveBeenCalledTimes(1);
+
+    render(true);
+    expectDisabled();
+    expect(onLoadResult).toHaveBeenCalledTimes(1);
+    render(false);
+    expect(loadButton().disabled).toBe(false);
+    click("Carregar Resultado");
+    expect(onLoadResult).toHaveBeenCalledTimes(2);
+
+    click("Limpar JSON");
+    expectDisabled();
+    expect(onLoadResult).toHaveBeenCalledTimes(2);
+  });
+
   it("loads a leading BOM exactly like the same JSON without it, preserving BOMs in data", () => {
     const json = JSON.stringify({
       query_id: "bom-query", columns: ["marca", "valor"],

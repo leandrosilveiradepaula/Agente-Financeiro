@@ -45,7 +45,7 @@ export function ManualWatsonResultInput({
         <button
           type="button"
           onClick={onLoadResult}
-          disabled={generationInProgress}
+          disabled={generationInProgress || !value.trim()}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-lake px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
         >
           <Upload className="h-4 w-4" aria-hidden="true" />
