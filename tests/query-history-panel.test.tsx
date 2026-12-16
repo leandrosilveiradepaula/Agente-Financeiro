@@ -72,6 +72,8 @@ describe("QueryHistoryPanel filters", () => {
     expect(container.textContent).toContain("Receita líquida");
     expect(container.textContent).toContain("Custos antigos");
     click("Limpar");
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
+    click("Confirmar");
     expect(calls.onClearHistory).toHaveBeenCalledOnce();
   });
 
@@ -79,6 +81,18 @@ describe("QueryHistoryPanel filters", () => {
     render([]);
     expect(container.textContent).toContain("Nenhuma pergunta no histórico ainda.");
     expect(container.textContent).not.toContain("Nenhuma consulta corresponde aos filtros.");
+  });
+
+  it("dismisses a pending confirmation if the history becomes empty", () => {
+    const calls = render([recent]);
+    click("Limpar");
+    act(() => root!.render(<QueryHistoryPanel items={[]} {...calls} />));
+    expect(container.textContent).toContain("Nenhuma pergunta no histórico ainda.");
+    act(() => root!.render(<QueryHistoryPanel items={[recent]} {...calls} />));
+    expect(container.textContent).not.toContain("Confirmar");
+    click("Limpar");
+    expect(container.textContent).toContain("Confirmar");
+    expect(calls.onClearHistory).not.toHaveBeenCalled();
   });
 });
 
