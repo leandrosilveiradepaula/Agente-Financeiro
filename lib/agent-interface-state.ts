@@ -47,7 +47,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function manualRowSource(raw: unknown): unknown[] | undefined {
+function manualRowSources(raw: unknown): unknown[][] {
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record: Record<string, unknown> =
     isRecord(payload) ? payload : {};
@@ -55,7 +55,7 @@ function manualRowSource(raw: unknown): unknown[] | undefined {
   const result: Record<string, unknown> =
     isRecord(nested) ? nested : {};
 
-  return [record.data, record.rows, result.data, result.rows].find(Array.isArray);
+  return [record.data, record.rows, result.data, result.rows].filter(Array.isArray);
 }
 
 // Normalization falls back to data.length when the count is missing or invalid.
@@ -101,7 +101,8 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     };
   }
 
-  const rowSource = manualRowSource(raw);
+  const rowSources = manualRowSources(raw);
+  const rowSource = rowSources[0];
 
   if (
     (rowSource && rowSource.length !== normalized.data.length) ||
@@ -125,6 +126,12 @@ export function resolveManualWatsonExecution(json: string): ExecutionStateSnapsh
     hasExplicitZeroRowCount(raw) && !normalized.truncated
   )) {
     return { ...initialState, error: "Nenhum dado encontrado no retorno." };
+  }
+
+  // An empty preferred alias can hide populated fallback aliases. Do not
+  // present such a payload as a complete zero-row result.
+  if (!normalized.data.length && rowSources.some((rows) => rows.length > 0)) {
+    return { ...initialState, error: "O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar." };
   }
 
   if (!normalized.columns.length) {

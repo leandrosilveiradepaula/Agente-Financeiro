@@ -151,6 +151,30 @@ describe("manual Watson execution", () => {
     });
   });
 
+  it.each([
+    { columns: ["valor"], data: [], rows: [{ valor: 100 }], row_count: 0 },
+    { columns: ["valor"], data: [], row_count: 0, result: { rows: [{ valor: 100 }] } },
+    { result: { columns: ["valor"], data: [], rows: [{ valor: 100 }], row_count: 0 } }
+  ])("rejects a seemingly complete empty result that masks populated rows: %j", (payload) => {
+    const result = resolveManualWatsonExecution(JSON.stringify(payload));
+    expect(result.response).toBeNull();
+    expect(result.error).toBe("O JSON contém listas de dados conflitantes. Corrija o retorno antes de carregar.");
+  });
+
+  it("accepts redundant empty aliases and preserves a populated preferred alias", () => {
+    const empty = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["valor"], data: [], rows: [], row_count: 0, result: { rows: [] }
+    }));
+    expect(empty.error).toBe("");
+    expect(empty.response?.data).toEqual([]);
+
+    const populated = resolveManualWatsonExecution(JSON.stringify({
+      columns: ["valor"], data: [{ valor: 100 }], row_count: 1, result: { rows: [] }
+    }));
+    expect(populated.error).toBe("");
+    expect(populated.response?.data).toEqual([{ valor: 100 }]);
+  });
+
   it("accepts a complete empty result with serialized false but rejects nested serialized true", () => {
     const payload = { columns: ["marca"], rows: [], row_count: 0, truncated: "false" };
     expect(resolveManualWatsonExecution(JSON.stringify(payload)).response?.truncated).toBe(false);
