@@ -118,6 +118,25 @@ export type NormalizedWatsonResult = ExecuteWatsonResponse & {
 };
 
 export function normalizeWatsonResult(raw: unknown): NormalizedWatsonResult {
+  // A wrapper may contain one result, but taking only the first of several
+  // would silently discard data or a subsequent execution failure.
+  if (Array.isArray(raw) && raw.length > 1) {
+    const errorMessage = "O retorno do Watson contém múltiplos resultados.";
+    return {
+      success: false,
+      query_id: "",
+      execution_time_ms: null,
+      row_count: 0,
+      columns: [],
+      data: [],
+      raw,
+      truncated: false,
+      error_message: errorMessage,
+      error: errorMessage,
+      inferred_columns: false
+    };
+  }
+
   const payload = Array.isArray(raw) ? raw[0] : raw;
   const record = isRecord(payload) ? payload : {};
   const result = isRecord(record.result) ? record.result : {};

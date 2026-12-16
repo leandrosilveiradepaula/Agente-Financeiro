@@ -2,6 +2,38 @@ import { describe, expect, it } from "vitest";
 import { normalizeWatsonResult } from "@/lib/watson-result-normalization";
 
 describe("normalizeWatsonResult", () => {
+  it.each([
+    { success: false, error_message: "Falha no segundo resultado" },
+    { success: true, data: [{ valor: 20 }] },
+    null
+  ])("rejects multiple wrapped results without displaying or summarizing only the first", (second) => {
+    const raw = [
+      { success: true, query_id: "first", columns: ["valor"], data: [{ valor: 10 }], executive_summary: { paragraphs: ["Primeiro resultado"] } },
+      second
+    ];
+    const result = normalizeWatsonResult(raw);
+
+    expect(result.success).toBe(false);
+    expect(result.error_message).toBe("O retorno do Watson contém múltiplos resultados.");
+    expect(result.error).toBe(result.error_message);
+    expect(result.columns).toEqual([]);
+    expect(result.data).toEqual([]);
+    expect(result.row_count).toBe(0);
+    expect(result.query_id).toBe("");
+    expect(result.executive_summary).toBeUndefined();
+    expect(result.raw).toBe(raw);
+  });
+
+  it("continues to accept a single wrapped result", () => {
+    const payload = { success: true, columns: ["valor"], data: [{ valor: 10 }], row_count: 1 };
+    const result = normalizeWatsonResult([payload]);
+
+    expect(result.success).toBe(true);
+    expect(result.columns).toEqual(payload.columns);
+    expect(result.data).toEqual(payload.data);
+    expect(result.row_count).toBe(1);
+  });
+
   it("normalizes the primary Watson JSON shape", () => {
     const result = normalizeWatsonResult({
       columns: ["marca", "setor", "opex_rs"],
