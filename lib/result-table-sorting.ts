@@ -27,7 +27,7 @@ function comparableNumber(value: ResultRow[string], column: string): number | nu
   // Currency-formatted strings in monetary columns must sort by amount, not
   // alphabetically, including when mixed with numeric values. Rankings remain
   // positions, and ambiguous or contradictory strings remain text.
-  if (column.toLowerCase().endsWith("_rs") && !isRankingDisplayColumn(column) &&
+  if (column.trim().toLowerCase().endsWith("_rs") && !isRankingDisplayColumn(column) &&
       hasExplicitReportCurrency(value) && !hasExplicitReportPercent(value)) {
     return parseReportNumber(value);
   }

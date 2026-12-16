@@ -60,3 +60,13 @@ describe("result table percentage sorting", () => {
     expect(compareResultValues("R$ inválido", 2, "ascending", "valor_rs")).toBeGreaterThan(0);
   });
 });
+
+describe("currency columns with surrounding whitespace", () => {
+  it("sorts currency strings and numbers as amounts, not as text or percentages", () => {
+    for (const column of [" valor_rs ", " variancia_perc_RS "]) {
+      expect(compareResultValues("R$ 10,00", "R$ 2,00", "ascending", column)).toBeGreaterThan(0);
+      expect(compareResultValues("R$ 2,00", 2, "ascending", column)).toBe(0);
+      expect(compareResultValues(0.5, 2, "ascending", column)).toBeLessThan(0);
+    }
+  });
+});
