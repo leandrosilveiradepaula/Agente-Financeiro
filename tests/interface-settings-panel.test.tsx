@@ -2,12 +2,12 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InterfaceSettingsPanel } from "@/components/InterfaceSettingsPanel";
-import { getDefaultInterfaceSettings } from "@/lib/interface-settings";
+import { getDefaultInterfaceSettings, type InterfaceSettings } from "@/lib/interface-settings";
 
 let container: HTMLDivElement;
 let root: Root;
-let onSave: ReturnType<typeof vi.fn>;
-let onReset: ReturnType<typeof vi.fn>;
+const onSave = vi.fn<(settings: InterfaceSettings) => void>();
+const onReset = vi.fn<() => void>();
 const defaults = getDefaultInterfaceSettings();
 
 function input(label: string) {
@@ -41,8 +41,8 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  onSave = vi.fn();
-  onReset = vi.fn();
+  onSave.mockClear();
+  onReset.mockClear();
   act(() => root.render(
     <InterfaceSettingsPanel settings={defaults} onSaveSettings={onSave} onResetSettings={onReset} />
   ));
@@ -91,6 +91,24 @@ describe("InterfaceSettingsPanel numeric PDF settings", () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
     click("Salvar configurações");
     expect(onSave).toHaveBeenCalledWith(defaults);
+  });
+
+  it("clears a previous success message and blocks a subsequent save with an empty field", () => {
+    click("Salvar configurações");
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Configurações salvas.");
+
+    change(sqlLines, "");
+    click("Salvar configurações");
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain("Configurações salvas.");
+    expect(container.querySelector('[role="alert"]')?.textContent)
+      .toContain("Preencha todos os campos numéricos de PDF");
+
+    change(sqlLines, "301");
+    click("Salvar configurações");
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave).toHaveBeenLastCalledWith({ ...defaults, pdfMaxSqlLines: 300 });
   });
 
   it.each([
