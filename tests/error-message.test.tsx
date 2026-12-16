@@ -22,6 +22,29 @@ function renderError(message: string) {
 }
 
 describe("ErrorMessage", () => {
+  it.each([
+    {
+      input: "JSON inválido. Verifique o conteúdo colado.",
+      message: "JSON inválido. Verifique o conteúdo colado.",
+      guidance: "Revise o conteúdo colado e tente carregar novamente."
+    },
+    {
+      input: "TypeError: private service details",
+      message: "Não foi possível concluir esta etapa.",
+      guidance: "Tente novamente ou revise a pergunta."
+    }
+  ])("announces the message and guidance for $input", ({ input, message, guidance }) => {
+    const element = renderError(input);
+    const alerts = element.querySelectorAll('[role="alert"]');
+    expect(alerts).toHaveLength(1);
+    const lines = alerts[0].querySelectorAll("p");
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toBe(message);
+    expect(lines[1].textContent).toBe(guidance);
+    expect(alerts[0].querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    if (input !== message) expect(alerts[0].textContent).not.toContain(input);
+  });
+
   it("shows a separate actionable line for a manual result validation error", () => {
     const element = renderError("JSON inválido. Verifique o conteúdo colado.");
     const lines = element.querySelectorAll("p");
@@ -55,7 +78,11 @@ describe("ErrorMessage", () => {
 
   it("updates the guidance when the error changes", () => {
     const element = renderError("JSON inválido. Verifique o conteúdo colado.");
+    const alert = element.querySelector('[role="alert"]');
+    expect(alert).not.toBeNull();
     act(() => root?.render(<ErrorMessage message="falha desconhecida" />));
+    expect(element.querySelector('[role="alert"]')).toBe(alert);
+    expect(alert?.textContent).toBe("Não foi possível concluir esta etapa.Tente novamente ou revise a pergunta.");
     expect(element.textContent).toContain("Tente novamente ou revise a pergunta.");
     expect(element.textContent).not.toContain("conteúdo colado");
   });
