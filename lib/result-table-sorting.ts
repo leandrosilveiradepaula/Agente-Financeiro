@@ -35,9 +35,12 @@ function comparableNumber(value: ResultRow[string], column: string): number | nu
 }
 
 export function compareResultValues(a: ResultRow[string] | undefined, b: ResultRow[string] | undefined, direction: "ascending" | "descending", column: string) {
-  // Missing values remain last regardless of direction.
-  if (a == null || b == null) {
-    return a == null ? (b == null ? 0 : 1) : -1;
+  // Empty strings use the same placeholder as null and undefined in the table.
+  // Keep all of them last, preserving their input order in either direction.
+  const aMissing = a == null || a === "";
+  const bMissing = b == null || b === "";
+  if (aMissing || bMissing) {
+    return aMissing ? (bMissing ? 0 : 1) : -1;
   }
 
   const aNumber = comparableNumber(a, column);
