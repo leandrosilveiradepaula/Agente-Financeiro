@@ -646,10 +646,6 @@ export default function Home() {
   }
 
   function clearHistory() {
-    if (!window.confirm("Tem certeza que deseja limpar o histórico local?")) {
-      return;
-    }
-
     setHistoryItems([]);
     writeQueryHistory([], authenticatedUser?.id);
   }
